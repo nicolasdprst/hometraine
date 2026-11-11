@@ -1,4 +1,5 @@
 const STRAVA_UPLOAD_URL = 'https://www.strava.com/upload/select';
+const GOOGLE_GATEWAY_TIMEOUT_MS = 20000;
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -142,11 +143,15 @@ export async function processDelivery(admin: any, deliveryId: string): Promise<R
     const googleScriptSecret = Deno.env.get('GOOGLE_SCRIPT_SECRET');
     if (!googleScriptUrl || !googleScriptSecret) throw new Error('Configuration Google Apps Script incomplète');
     if (!googleScriptUrl.startsWith('https://script.google.com/macros/s/')) throw new Error('URL Google Apps Script invalide');
-    const response = await fetch(googleScriptUrl, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const gatewayController = new AbortController();
+    const gatewayTimeout = setTimeout(() => gatewayController.abort(), GOOGLE_GATEWAY_TIMEOUT_MS);
+    let response: Response;
+    try {
+      response = await fetch(googleScriptUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
         secret: googleScriptSecret,
         idempotency_key: claimed.idempotency_key,
         recipient: claimed.recipient,
@@ -155,8 +160,15 @@ export async function processDelivery(admin: any, deliveryId: string): Promise<R
         text,
         filename,
         tcx_base64: base64Utf8(tcx)
-      })
-    });
+        }),
+        signal: gatewayController.signal
+      });
+    } catch (error) {
+      if (gatewayController.signal.aborted) throw new Error('D\u00e9lai de r\u00e9ponse Google Apps Script d\u00e9pass\u00e9');
+      throw error;
+    } finally {
+      clearTimeout(gatewayTimeout);
+    }
     const gateway = await response.json().catch(() => null);
     if (!response.ok || !gateway?.ok) throw new Error(gateway?.error || `Google Apps Script HTTP ${response.status}`);
     const { data: sent, error: updateError } = await admin.from('email_deliveries').update({

@@ -1,5 +1,5 @@
-// Version: cyclodash-v25-ui-redesign-v3
-const CACHE_NAME = 'cyclodash-v25-ui-redesign-v3';
+// Version: cyclodash-v26-email-timeout
+const CACHE_NAME = 'cyclodash-v26-email-timeout';
 const ASSETS = [
   './index.html',
   './css/variables.css',

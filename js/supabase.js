@@ -6,6 +6,8 @@ const SUPABASE_CONFIG = {
     anonKey: 'sb_publishable_dr8rEtZLflaLNXzlpUg4ww_xcfpzSoF'
 };
 
+const FUNCTION_TIMEOUT_MS = 25000;
+
 const supabaseClient = {
     session: null,
     refreshPromise: null,
@@ -353,15 +355,28 @@ const supabaseClient = {
 
     async invokeFunction(name, payload) {
         const accessToken = await this.ensureAccessToken();
-        const response = await fetch(`${SUPABASE_CONFIG.url}/functions/v1/${encodeURIComponent(name)}`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'apikey': SUPABASE_CONFIG.anonKey,
-                'Authorization': `Bearer ${accessToken}`
-            },
-            body: JSON.stringify(payload)
-        });
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), FUNCTION_TIMEOUT_MS);
+        let response;
+        try {
+            response = await fetch(`${SUPABASE_CONFIG.url}/functions/v1/${encodeURIComponent(name)}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': SUPABASE_CONFIG.anonKey,
+                    'Authorization': `Bearer ${accessToken}`
+                },
+                body: JSON.stringify(payload),
+                signal: controller.signal
+            });
+        } catch (error) {
+            if (controller.signal.aborted) {
+                throw new Error('Le service d\u2019envoi ne r\u00e9pond pas. La demande sera retent\u00e9e automatiquement.');
+            }
+            throw error;
+        } finally {
+            clearTimeout(timeoutId);
+        }
         const parsed = await this.parseResponse(response);
         if (!response.ok) {
             const error = new Error((parsed && (parsed.error || parsed.message)) || `Fonction ${name} indisponible (${response.status})`);

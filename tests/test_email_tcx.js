@@ -74,6 +74,32 @@ async function testOfflineQueueDedupAndRetry() {
     assert.strictEqual(context.CycloEmail.enqueueAutomatic({ ...session, email_auto_requested: false }), false);
 }
 
+async function testFunctionRequestTimeout() {
+    let timeoutCallback;
+    let fetchSignal;
+    const context = vm.createContext({
+        console, window: null,
+        localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        AbortController, clearTimeout() {},
+        setTimeout: callback => { timeoutCallback = callback; return 1; },
+        fetch: (_url, options) => {
+            fetchSignal = options.signal;
+            return new Promise((_resolve, reject) => {
+                options.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+            });
+        }
+    });
+    context.window = context;
+    vm.runInContext(source('js/supabase.js'), context, { filename: 'js/supabase.js' });
+    vm.runInContext("supabaseClient.session = { access_token: 'token', user: { id: 'u1' } }", context);
+    const request = vm.runInContext("supabaseClient.invokeFunction('send-session-email', {})", context);
+    await Promise.resolve();
+    assert.strictEqual(typeof timeoutCallback, 'function', 'la fonction doit armer un d\u00e9lai maximal');
+    timeoutCallback();
+    await assert.rejects(request, /service d.envoi ne r\u00e9pond pas/);
+    assert.strictEqual(fetchSignal.aborted, true, 'la requ\u00eate suspendue doit \u00eatre annul\u00e9e');
+}
+
 function testTcxAndBackendSecurityContract() {
     const context = vm.createContext({
         console, window: null, navigator: {}, state: {}, Date, Math,
@@ -171,6 +197,7 @@ function testGoogleGatewayWithoutSendingRealMail() {
 (async () => {
     testProfileAndDatabaseContract();
     await testOfflineQueueDedupAndRetry();
+    await testFunctionRequestTimeout();
     testTcxAndBackendSecurityContract();
     testGoogleGatewayWithoutSendingRealMail();
     console.log('E-mail TCX : profils, file hors-ligne, reprise, TCX et sécurité validés.');
