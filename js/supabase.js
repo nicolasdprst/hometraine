@@ -292,6 +292,8 @@ const supabaseClient = {
             max_power_watts: sessionSummary.max_power_watts,
             avg_speed_kmh: sessionSummary.avg_speed_kmh,
             max_speed_kmh: sessionSummary.max_speed_kmh,
+            avg_cadence_rpm: sessionSummary.avg_cadence_rpm,
+            max_cadence_rpm: sessionSummary.max_cadence_rpm,
             total_work_kj: sessionSummary.total_work_kj,
             energy_kcal: sessionSummary.energy_kcal,
             active_duration_seconds: sessionSummary.active_duration_seconds || null,

@@ -23,7 +23,8 @@ Pour appliquer la migration sur le projet Supabase :
 6. Exécutez `supabase/migrations/20261024_003_session_analytics.sql`, puis `supabase/migrations/20261025_004_profile_email_delivery.sql`.
 7. Si la migration 004 est déjà appliquée, exécutez ensuite `supabase/migrations/20261025_005_simplify_email_statuses.sql`. Elle conserve toutes les colonnes et convertit seulement les anciens états Resend vers les quatre états Gmail.
 8. Exécutez `supabase/migrations/20261026_006_intelligent_training.sql`. Elle rend la FTP facultative, conserve les anciennes valeurs comme non vérifiées et ajoute préférences, historique FTP et ressenti sans supprimer de séance.
-9. Dans **Authentication > Providers > Email**, activez l'authentification par e-mail. CycloDash prend en charge aussi bien la confirmation par e-mail activée que désactivée.
+9. Exécutez `supabase/migrations/20261220_007_cadence_metrics.sql` pour ajouter les moyennes et maxima de cadence aux résumés de séances. Cette migration est rétrocompatible avec les séances existantes.
+10. Dans **Authentication > Providers > Email**, activez l'authentification par e-mail. CycloDash prend en charge aussi bien la confirmation par e-mail activée que désactivée.
 
 La clé présente dans `js/supabase.js` est une clé publique/publishable. N'ajoutez jamais de clé `service_role` au dépôt ou au navigateur.
 

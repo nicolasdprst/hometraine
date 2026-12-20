@@ -36,6 +36,8 @@ async function saveSessionToHistory() {
     const maxWatts = Math.round(state.maxWatts);
     const avgSpeed = state.speedMeasureTime > 0 ? parseFloat((state.sumSpeed / state.speedMeasureTime).toFixed(1)) : 0;
     const maxSpeed = parseFloat(state.maxSpeed.toFixed(1));
+    const avgCadence = state.cadenceMeasureTime > 0 ? Math.round(state.sumCadence / state.cadenceMeasureTime) : 0;
+    const maxCadence = Math.round(state.maxCadence || 0);
     const totalDistM = state.totalDistanceM;
     const totalWorkKJ = Math.round(state.totalWorkJ / 1000);
     const energyKcal = totalWorkKJ;
@@ -53,6 +55,8 @@ async function saveSessionToHistory() {
         max_power_watts: maxWatts,
         avg_speed_kmh: avgSpeed,
         max_speed_kmh: maxSpeed,
+        avg_cadence_rpm: avgCadence,
+        max_cadence_rpm: maxCadence,
         total_work_kj: totalWorkKJ,
         energy_kcal: energyKcal,
         workout_id: (state.activeWorkout && state.activeWorkout.id) ? state.activeWorkout.id : null,
@@ -70,6 +74,7 @@ async function saveSessionToHistory() {
         timestamps: [...(state.sessionData.timestamps || [])],
         watts: [...state.sessionData.watts],
         speed: [...state.sessionData.speed],
+        cadence: [...(state.sessionData.cadence || [])],
         distance: [...(state.sessionData.distance || [])]
     };
 
@@ -453,7 +458,8 @@ function showSessionDetails(session) {
         ['Durée', formatTime(session.duration_seconds || session.duration || 0)],
         ['Distance', `${((session.distance_meters || session.distance || 0) / 1000).toFixed(2)} km`],
         ['Puissance moyenne', `${session.avg_power_watts || session.avgWatts || 0} W`],
-        ['Vitesse moyenne', `${session.avg_speed_kmh || session.avgSpeed || '0.0'} km/h`]
+        ['Vitesse moyenne', `${session.avg_speed_kmh || session.avgSpeed || '0.0'} km/h`],
+        ['Cadence moyenne', session.avg_cadence_rpm ? `${session.avg_cadence_rpm} tr/min` : '—']
     ];
     values.forEach(([label, value]) => {
         const row = document.createElement('div');

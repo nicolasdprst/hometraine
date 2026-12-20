@@ -153,12 +153,16 @@ function startSession() {
     state.totalDistanceM = 0; 
     state.sumWatts = 0; 
     state.sumSpeed = 0;
+    state.cadenceMeasureTime = 0;
+    state.sumCadence = 0;
+    state.currentCadence = 0;
+    state.maxCadence = 0;
     state.maxWatts = 0; 
     state.maxSpeed = 0;
     state.currentWorkoutStepIndex = 0; 
     state.workoutStepTimeElapsed = 0;
     
-    state.sessionData = { time: [], timestamps: [], watts: [], speed: [], distance: [] };
+    state.sessionData = { time: [], timestamps: [], watts: [], speed: [], cadence: [], distance: [] };
     state.sessionStartMonotonic = monotonicNow();
     state.lastTickMonotonic = state.sessionStartMonotonic;
     state.lastTickWallTime = Date.now();
@@ -172,7 +176,8 @@ function startSession() {
         'durationVal': '00:00',
         'distanceVal': '📏 0.0 km',
         'avgWattsVal': 'Moyenne: 0 W',
-        'avgSpeedVal': 'Moyenne: 0.0 km/h'
+        'avgSpeedVal': 'Moyenne: 0.0 km/h',
+        'avgCadenceVal': 'Moyenne: 0 tr/min'
     };
     for (const [id, val] of Object.entries(resetFields)) {
         const el = document.getElementById(id);
@@ -273,8 +278,10 @@ function tick() {
 
     const powerFresh = state.isDemoMode || (state.gattConnected && isMeasurementFresh(state.lastPowerDataTime, config.POWER_FRESHNESS_MS, nowWall));
     const speedFresh = state.isDemoMode || (state.gattConnected && isMeasurementFresh(state.lastSpeedDataTime, config.SPEED_FRESHNESS_MS, nowWall));
+    const cadenceFresh = state.isDemoMode || (state.gattConnected && isMeasurementFresh(state.lastCadenceDataTime, config.CADENCE_FRESHNESS_MS, nowWall));
     const powerValue = powerFresh ? state.currentWatts : null;
     const speedValue = speedFresh ? state.currentSpeed : null;
+    const cadenceValue = cadenceFresh ? state.currentCadence : null;
 
     // Le statut global dépend de toute notification, sans masquer la fraîcheur
     // indépendante de la puissance et de la vitesse.
@@ -302,6 +309,11 @@ function tick() {
         state.speedMeasureTime += integrationSeconds;
         state.maxSpeed = Math.max(state.maxSpeed, speedValue);
     }
+    if (cadenceFresh && cadenceValue > 0) {
+        state.sumCadence += cadenceValue * integrationSeconds;
+        state.cadenceMeasureTime += integrationSeconds;
+        state.maxCadence = Math.max(state.maxCadence, cadenceValue);
+    }
     if (powerFresh || speedFresh) {
         state.reliableDataTime += integrationSeconds;
     }
@@ -311,6 +323,7 @@ function tick() {
 
     const avgW = state.powerMeasureTime > 0 ? Math.round(state.sumWatts / state.powerMeasureTime) : 0;
     const avgS = state.speedMeasureTime > 0 ? (state.sumSpeed / state.speedMeasureTime).toFixed(1) : '0.0';
+    const avgC = state.cadenceMeasureTime > 0 ? Math.round(state.sumCadence / state.cadenceMeasureTime) : 0;
     const distKm = (state.totalDistanceM / 1000).toFixed(2);
     const timeStr = formatTime(state.elapsedTime);
     const workKJ = Math.round(state.totalWorkJ / 1000);
@@ -320,6 +333,7 @@ function tick() {
         // Mise à jour Dashboard uniquement lorsqu'il est visible.
         const avgWattsEl = document.getElementById('avgWattsVal');
         const avgSpeedEl = document.getElementById('avgSpeedVal');
+        const avgCadenceEl = document.getElementById('avgCadenceVal');
         const durationEl = document.getElementById('durationVal');
         const distanceEl = document.getElementById('distanceVal');
         const wattsMaxEl = document.getElementById('wattsMaxVal');
@@ -329,6 +343,7 @@ function tick() {
 
         if (avgWattsEl) avgWattsEl.innerText = `Moyenne: ${avgW} W`;
         if (avgSpeedEl) avgSpeedEl.innerText = `Moyenne: ${avgS} km/h`;
+        if (avgCadenceEl) avgCadenceEl.innerText = `Moyenne: ${avgC} tr/min`;
         if (durationEl) durationEl.innerText = timeStr;
         if (distanceEl) distanceEl.innerText = `📏 ${distKm} km`;
         if (wattsMaxEl) wattsMaxEl.innerText = Math.round(state.maxWatts);
@@ -344,11 +359,13 @@ function tick() {
         const kioskDistanceEl = document.getElementById('kioskDistanceVal');
         const kioskAvgWattsEl = document.getElementById('kioskAvgWattsVal');
         const kioskAvgSpeedEl = document.getElementById('kioskAvgSpeedVal');
+        const kioskCadenceEl = document.getElementById('kioskCadenceVal');
 
         if (kioskDurationEl) kioskDurationEl.innerText = timeStr;
         if (kioskDistanceEl) kioskDistanceEl.innerText = distKm;
         if (kioskAvgWattsEl) kioskAvgWattsEl.innerText = avgW;
         if (kioskAvgSpeedEl) kioskAvgSpeedEl.innerText = avgS;
+        if (kioskCadenceEl && !kioskCadenceEl.classList.contains('is-idle')) kioskCadenceEl.innerText = Math.round(state.currentCadence);
     }
 
     // Le calcul de l'entraînement reste actif quel que soit l'onglet.
@@ -357,10 +374,12 @@ function tick() {
     if (state.currentTab === 'compteur') updateKioskWorkoutBanner();
 
     // null représente une mesure absente ; ce n'est jamais une fausse mesure à 0.
+    if (!Array.isArray(state.sessionData.cadence)) state.sessionData.cadence = [];
     state.sessionData.time.push(state.elapsedTime);
     state.sessionData.timestamps.push(new Date(nowWall).toISOString());
     state.sessionData.watts.push(powerValue);
     state.sessionData.speed.push(speedValue);
+    state.sessionData.cadence.push(cadenceValue);
     state.sessionData.distance.push(state.totalDistanceM);
 
     if (window.CycloUI) window.CycloUI.renderCounter();
@@ -378,12 +397,15 @@ function tick() {
                 reliableDataTime: state.reliableDataTime,
                 powerMeasureTime: state.powerMeasureTime,
                 speedMeasureTime: state.speedMeasureTime,
+                cadenceMeasureTime: state.cadenceMeasureTime,
                 totalDistanceM: state.totalDistanceM,
                 totalWorkJ: state.totalWorkJ,
                 sumWatts: state.sumWatts,
                 sumSpeed: state.sumSpeed,
+                sumCadence: state.sumCadence,
                 maxWatts: state.maxWatts,
                 maxSpeed: state.maxSpeed,
+                maxCadence: state.maxCadence,
                 sessionData: state.sessionData
             });
             if (!stored) throw new Error('quota local dépassé');
@@ -423,12 +445,15 @@ async function checkInterruptedSession() {
         state.reliableDataTime = backup.reliableDataTime || 0;
         state.powerMeasureTime = backup.powerMeasureTime || 0;
         state.speedMeasureTime = backup.speedMeasureTime || 0;
+        state.cadenceMeasureTime = backup.cadenceMeasureTime || 0;
         state.totalDistanceM = backup.totalDistanceM || 0;
         state.totalWorkJ = backup.totalWorkJ || backup.sumWatts || 0;
         state.sumWatts = backup.sumWatts || 0;
         state.sumSpeed = backup.sumSpeed || 0;
+        state.sumCadence = backup.sumCadence || 0;
         state.maxWatts = backup.maxWatts || 0;
         state.maxSpeed = backup.maxSpeed || 0;
+        state.maxCadence = backup.maxCadence || 0;
 
         const data = backup.sessionData || {};
         state.sessionData = {
@@ -436,6 +461,7 @@ async function checkInterruptedSession() {
             timestamps: Array.isArray(data.timestamps) ? data.timestamps : [],
             watts: Array.isArray(data.watts) ? data.watts : [],
             speed: Array.isArray(data.speed) ? data.speed : [],
+            cadence: Array.isArray(data.cadence) ? data.cadence : [],
             distance: Array.isArray(data.distance) ? data.distance : []
         };
         if (window.saveSessionToHistory) {

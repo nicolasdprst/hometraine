@@ -48,12 +48,16 @@ function updateLiveMetrics() {
     // 1. Dashboard elements (conservation stricte des IDs existants)
     const wattsEl = document.getElementById('wattsVal');
     const speedEl = document.getElementById('speedVal');
+    const cadenceEl = document.getElementById('cadenceVal');
+    const cadenceAvailable = state.isDemoMode || (state.gattConnected && state.lastCadenceDataTime !== null && now - state.lastCadenceDataTime <= config.CADENCE_FRESHNESS_MS);
     if (wattsEl) wattsEl.innerText = powerAvailable ? Math.round(state.currentWatts) : '—';
     if (speedEl) speedEl.innerText = speedAvailable ? state.currentSpeed.toFixed(1) : '—';
+    if (cadenceEl) cadenceEl.innerText = cadenceAvailable ? Math.round(state.currentCadence) : '—';
 
     // 2. Kiosk Counter elements
     const kioskWattsEl = document.getElementById('kioskWattsVal');
     const kioskSpeedEl = document.getElementById('kioskSpeedVal');
+    const kioskCadenceEl = document.getElementById('kioskCadenceVal');
     if (kioskWattsEl) {
         kioskWattsEl.innerText = powerAvailable ? Math.round(state.currentWatts) : '0';
         kioskWattsEl.classList.toggle('is-idle', !powerAvailable);
@@ -61,6 +65,10 @@ function updateLiveMetrics() {
     if (kioskSpeedEl) {
         kioskSpeedEl.innerText = speedAvailable ? state.currentSpeed.toFixed(1) : '0.0';
         kioskSpeedEl.classList.toggle('is-idle', !speedAvailable);
+    }
+    if (kioskCadenceEl) {
+        kioskCadenceEl.innerText = cadenceAvailable ? Math.round(state.currentCadence) : '0';
+        kioskCadenceEl.classList.toggle('is-idle', !cadenceAvailable);
     }
 
     // Couleur dynamique de la zone de puissance
@@ -153,6 +161,7 @@ function markNotification(kind, generation) {
     state.lastBleDataTime = now; // Compatibilité avec les versions précédentes.
     if (kind === 'power') state.lastPowerDataTime = now;
     if (kind === 'speed') state.lastSpeedDataTime = now;
+    if (kind === 'cadence') state.lastCadenceDataTime = now;
     if (state.bleStatus === 'stale') updateBleStatusUI('connected', state.bleDeviceName);
     return true;
 }
@@ -188,11 +197,15 @@ async function connectTrainer() {
         state.gattConnected = true;
         state.lastWheelRevs = null;
         state.lastWheelTime = null;
+        state.lastCrankRevs = null;
+        state.lastCrankTime = null;
         state.lastPowerDataTime = null;
         state.lastSpeedDataTime = null;
+        state.lastCadenceDataTime = null;
         state.lastBleNotificationTime = null;
         state.currentWatts = 0;
         state.currentSpeed = 0;
+        state.currentCadence = 0;
 
         // 1. Service Puissance (0x1818 / 0x2a63)
         try {
@@ -215,12 +228,46 @@ async function connectTrainer() {
             const speedChar = await speedService.getCharacteristic(0x2a5b);
             await speedChar.startNotifications();
             const speedHandler = (e) => {
-                if (!markNotification('speed', generation)) return;
                 const data = e.target.value;
-                const cumulativeWheelRevs = data.getUint32(1, true);
-                const lastWheelEventTime = data.getUint16(5, true);
+                if (generation !== state.connectionGeneration || !state.gattConnected) return;
+                const flags = data.getUint8(0);
+                if (!(flags & 0x03)) return;
+                let offset = 1;
 
-                if (state.lastWheelRevs !== null) {
+                // Bluetooth Cycling Speed and Cadence Measurement (0x2A5B):
+                // bit 0 = wheel data present, bit 1 = crank data present.
+                let cumulativeWheelRevs = null;
+                let lastWheelEventTime = null;
+                if (flags & 0x01) {
+                    if (data.byteLength < offset + 6) return;
+                    if (!markNotification('speed', generation)) return;
+                    cumulativeWheelRevs = data.getUint32(offset, true);
+                    lastWheelEventTime = data.getUint16(offset + 4, true);
+                    offset += 6;
+                }
+
+                if (flags & 0x02) {
+                    if (data.byteLength < offset + 4) return;
+                    const cumulativeCrankRevs = data.getUint16(offset, true);
+                    const lastCrankEventTime = data.getUint16(offset + 2, true);
+                    if (state.lastCrankRevs !== null && state.lastCrankTime !== null) {
+                        let dCranks = cumulativeCrankRevs - state.lastCrankRevs;
+                        let dTime = lastCrankEventTime - state.lastCrankTime;
+                        if (dCranks < 0) dCranks += 65536;
+                        if (dTime < 0) dTime += 65536;
+                        if (dCranks >= 0 && dTime > 0) {
+                            const cadence = (dCranks / (dTime / 1024)) * 60;
+                            if (Number.isFinite(cadence) && cadence >= 0 && cadence <= 250) {
+                                state.currentCadence = cadence;
+                                markNotification('cadence', generation);
+                            }
+                        }
+                    }
+                    state.lastCrankRevs = cumulativeCrankRevs;
+                    state.lastCrankTime = lastCrankEventTime;
+                }
+
+                if (cumulativeWheelRevs !== null && state.lastWheelRevs !== null) {
                     let dRevs = cumulativeWheelRevs - state.lastWheelRevs;
                     let dTime = lastWheelEventTime - state.lastWheelTime;
                     if (dTime < 0) dTime += 65536;
@@ -232,8 +279,10 @@ async function connectTrainer() {
                         state.currentSpeed = (dist / timeS) * 3.6;
                     }
                 }
-                state.lastWheelRevs = cumulativeWheelRevs;
-                state.lastWheelTime = lastWheelEventTime;
+                if (cumulativeWheelRevs !== null) {
+                    state.lastWheelRevs = cumulativeWheelRevs;
+                    state.lastWheelTime = lastWheelEventTime;
+                }
                 updateLiveMetrics();
             };
             speedChar.addEventListener('characteristicvaluechanged', speedHandler);
@@ -266,6 +315,7 @@ function startDemo() {
     state.lastBleDataTime = Date.now();
     state.lastPowerDataTime = state.lastBleDataTime;
     state.lastSpeedDataTime = state.lastBleDataTime;
+    state.lastCadenceDataTime = state.lastBleDataTime;
     state.lastBleNotificationTime = state.lastBleDataTime;
     updateBleStatusUI('connected', 'Mode Démo');
     syncControlsUI();
@@ -280,6 +330,7 @@ function startDemo() {
         if (state.activeWorkout && state.isRecording) {
             const step = state.activeWorkout.steps[state.currentWorkoutStepIndex];
             if (step) {
+                if (step.cadence_target) state.currentCadence = step.cadence_target + (Math.random() * 6 - 3);
                 switch(step.type) {
                     case 'Z1': targetWatts = state.ftp * 0.50; break;
                     case 'Z2': targetWatts = state.ftp * 0.65; break;
@@ -290,6 +341,10 @@ function startDemo() {
                     default: targetWatts = state.ftp * 0.70;
                 }
             }
+        }
+        const simulatedStep = state.activeWorkout && state.activeWorkout.steps[state.currentWorkoutStepIndex];
+        if (!simulatedStep || !simulatedStep.cadence_target) {
+            state.currentCadence = 86 + (Math.random() * 8 - 4);
         }
         
         // Variations aléatoires douces
@@ -307,6 +362,7 @@ function startDemo() {
         state.lastBleDataTime = Date.now();
         state.lastPowerDataTime = state.lastBleDataTime;
         state.lastSpeedDataTime = state.lastBleDataTime;
+        state.lastCadenceDataTime = state.lastBleDataTime;
         state.lastBleNotificationTime = state.lastBleDataTime;
 
         updateLiveMetrics();

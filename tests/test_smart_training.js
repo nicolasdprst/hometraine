@@ -16,7 +16,7 @@ function session(id, p20, p5, daysAgo = 1, extra = {}) {
 }
 
 const ctx = load(['js/training-library.js', 'js/ftp-estimator.js', 'js/training-recommendations.js']);
-assert.strictEqual(ctx.CycloTrainingLibrary.list.length, 19, 'la bibliothèque contient 19 séances');
+assert.strictEqual(ctx.CycloTrainingLibrary.list.length, 32, 'la bibliothèque contient 32 séances');
 assert.strictEqual(ctx.CycloTrainingLibrary.get('endurance45').id, 'endurance45', 'identifiant historique conservé');
 assert.strictEqual(ctx.CycloTrainingLibrary.get('intervals3030').duration_seconds, 1800, '30/30 conserve 30 minutes');
 ctx.CycloTrainingLibrary.list.forEach(w => {
@@ -27,6 +27,7 @@ ctx.CycloTrainingLibrary.list.forEach(w => {
 const ftpTest = ctx.CycloTrainingLibrary.get('ftp-test-20');
 assert(ftpTest.steps.every(step => step.rpe && step.effort_cue), 'le test FTP est guidé au ressenti à chaque étape');
 assert.match(ftpTest.description, /aucune cible de watts/i);
+assert(ctx.CycloTrainingLibrary.get('cadence-pyramid-35').steps.some(step => step.cadence_target === 100), 'les séances de vélocité ont des cibles de cadence');
 
 const medium = ctx.CycloFtpEstimator.estimate([session('test', 230, 280, 1, { workout_id: 'ftp-test-20' })]);
 assert.strictEqual(medium.ftp_watts, 219);
@@ -79,4 +80,4 @@ assert(edgeFunction.includes('thinkingBudget: 0'), 'Gemini 2.5 Flash doit réser
 const trainingUi = fs.readFileSync(path.join(root, 'js/training-ui.js'), 'utf8');
 assert(trainingUi.includes('selectedWorkoutStatus'), 'la sélection doit rester visible');
 
-console.log('✓ Smart training: 19 séances, FTP, recommandations, ressenti, Gemini et migration validés');
+console.log('✓ Smart training: 32 séances, FTP, recommandations, vélocité, ressenti, Gemini et migration validés');

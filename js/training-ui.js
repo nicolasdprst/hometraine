@@ -183,19 +183,33 @@
         const w = root.CycloTrainingLibrary.get(id);
         if (!w) return;
         const modal = document.getElementById('workoutDetailModal');
+        const total = Math.max(1, w.duration_seconds);
+        let cursor = 0;
+        const profileBars = w.steps.map((step, index) => {
+            const width = step.duration / total * 100;
+            const height = Math.max(18, Math.min(58, (step.target_pct || .5) / 1.35 * 58));
+            const y = 68 - height;
+            const color = step.cadence_target ? '#D8B365' : (index % 2 ? '#5874A8' : '#7AA2F7');
+            const bar = `<rect x="${cursor.toFixed(2)}%" y="${y.toFixed(1)}" width="${Math.max(.7, width - .6).toFixed(2)}%" height="${height.toFixed(1)}" rx="3" fill="${color}" opacity=".9"><title>${escapeHtml(step.desc)}</title></rect>`;
+            cursor += width;
+            return bar;
+        }).join('');
+        const profile = `<div class="workout-detail-profile-wrap"><svg class="workout-detail-profile" viewBox="0 0 100 72" preserveAspectRatio="none" role="img" aria-label="Profil des blocs de la séance">${profileBars}</svg><div class="workout-detail-profile-caption"><span>Début</span><span>${Math.round(w.duration_seconds / 60)} min</span><span>Fin</span></div></div>`;
         document.getElementById('workoutDetailTitle').textContent = w.name;
         document.getElementById('workoutDetailContent').innerHTML = `
             <p>${escapeHtml(w.description)}</p>
             <p><strong>Objectif :</strong> ${escapeHtml(w.objective)}</p>
             <p class="muted">${Math.round(w.duration_seconds / 60)} min · ${escapeHtml(w.category)} · Niveau ${w.difficulty}/5</p>
-            <ol>${w.steps.map(s => {
+            ${profile}
+            <ol>${w.steps.map((s, index) => {
+                const cadenceGuidance = s.cadence_target ? ` · ${s.cadence_min}–${s.cadence_max} tr/min` : '';
                 const guidance = w.is_ftp_test
                     ? `${s.rpe ? `RPE ${s.rpe}` : 'Au ressenti'}${s.effort_cue ? ` · ${s.effort_cue}` : ''}`
-                    : (state.ftp ? `${Math.round(state.ftp * s.target_pct)} W (${s.type})` : `${s.type}, au ressenti`);
-                return `<li>${escapeHtml(s.desc)} — ${root.formatTime(s.duration)} — ${escapeHtml(guidance)}</li>`;
+                    : `${state.ftp ? `${Math.round(state.ftp * s.target_pct)} W (${s.type})` : `${s.type}, au ressenti`}${cadenceGuidance}`;
+                return `<li><span class="workout-step-index">${index + 1}</span><span class="workout-step-copy"><strong>${escapeHtml(s.desc)} · ${root.formatTime(s.duration)}</strong><span>${escapeHtml(guidance)}</span></span></li>`;
             }).join('')}</ol>
             ${w.is_ftp_test ? '<p class="training-warning">Limite : 95 % de 20 minutes est une approximation influencée par le protocole, la motivation et la fatigue.</p>' : ''}
-            <div class="button-row" style="margin-top:20px">
+            <div class="button-row workout-detail-actions">
                 <button class="btn btn-primary btn-wide" onclick="selectWorkout('${w.id}'); document.getElementById('workoutDetailModal').style.display='none'; switchTab('compteur')">Choisir cette séance</button>
             </div>
         `;
