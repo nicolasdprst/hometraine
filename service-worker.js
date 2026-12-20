@@ -1,5 +1,5 @@
-// Version: cyclodash-v30-network-first
-const CACHE_NAME = 'cyclodash-v30-network-first';
+// Version: cyclodash-v31-no-http-cache
+const CACHE_NAME = 'cyclodash-v31-no-http-cache';
 const ASSETS = [
   './index.html',
   './css/variables.css',
@@ -34,11 +34,19 @@ const ASSETS = [
   './icons/cyclodash-512.png'
 ];
 
+function freshRequest(request) {
+  return typeof Request === 'function' ? new Request(request, { cache: 'no-store' }) : request;
+}
+
 // Installation et mise en cache initiale
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS);
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.all(ASSETS.map(async (asset) => {
+        const response = await fetch(freshRequest(asset));
+        if (!response.ok) throw new Error(`Impossible de mettre en cache ${asset}`);
+        await cache.put(asset, response);
+      }));
     })
   );
 });
@@ -80,13 +88,16 @@ self.addEventListener('fetch', (e) => {
   if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') return;
 
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).catch(() => caches.match('./index.html')));
+    e.respondWith(
+      fetch(freshRequest(e.request))
+        .catch(() => caches.match('./index.html'))
+    );
     return;
   }
   // En ligne, récupérer la dernière ressource puis actualiser le cache.
   // Hors-ligne, utiliser la dernière copie connue.
   e.respondWith(
-    fetch(e.request)
+    fetch(freshRequest(e.request))
       .then((response) => {
         if (response && response.ok) {
           const copy = response.clone();
