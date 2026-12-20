@@ -122,8 +122,130 @@ function renderProfileView() {
         [formatMinutes(recentSeconds), 'temps'],
         [`${(recent.reduce((sum, item) => sum + (Number(item.distance_meters) || 0), 0) / 1000).toFixed(1)} km`, 'distance']
     ].map(([value, label]) => `<div><strong>${value}</strong><small>${label}</small></div>`).join('');
+
+    renderProfileTrainingCalendar(sessions);
+    renderProfileTrophyRoom(sessions);
 }
 window.renderProfileView = renderProfileView;
+
+function renderProfileTrophyRoom(sessions) {
+    const room = document.getElementById('profileTrophyRoom');
+    const count = document.getElementById('profileTrophyCount');
+    if (!room) return;
+    const totalDistance = sessions.reduce((sum, item) => sum + (Number(item.distance_meters) || 0), 0) / 1000;
+    const totalTime = sessions.reduce((sum, item) => sum + (Number(item.duration_seconds) || 0), 0) / 3600;
+    const maxPower = Math.max(0, ...sessions.map(item => Number(item.max_power_watts) || 0));
+    const maxCadence = Math.max(0, ...sessions.map(item => Number(item.max_cadence_rpm) || 0));
+    const levelScore = sessions.length * 100 + totalDistance + totalTime * 10;
+    const levels = [
+        { name: 'Nouveau rouleur', threshold: 0 },
+        { name: 'Rouleur', threshold: 100 },
+        { name: 'Régulier', threshold: 500 },
+        { name: 'Baroudeur', threshold: 1200 },
+        { name: 'Grand rouleur', threshold: 2500 },
+        { name: 'Légende du peloton', threshold: 5000 }
+    ];
+    const level = Math.min(levels.length - 1, levels.reduce((index, item, current) => levelScore >= item.threshold ? current : index, 0));
+    const currentLevel = levels[level];
+    const nextLevel = levels[level + 1];
+    const levelStart = currentLevel.threshold;
+    const levelEnd = nextLevel ? nextLevel.threshold : levelStart + 1;
+    const levelProgress = nextLevel ? Math.min(100, Math.max(0, (levelScore - levelStart) / (levelEnd - levelStart) * 100)) : 100;
+    const levelBadge = document.getElementById('profileLevelBadge');
+    const levelName = document.getElementById('profileLevelName');
+    const levelProgressText = document.getElementById('profileLevelProgress');
+    const levelBar = document.getElementById('profileLevelBar');
+    if (levelBadge) levelBadge.textContent = String(level + 1);
+    if (levelName) levelName.textContent = currentLevel.name;
+    if (levelProgressText) levelProgressText.textContent = nextLevel ? `${Math.round(levelScore)} XP · prochain niveau à ${nextLevel.threshold} XP` : `${Math.round(levelScore)} XP · niveau maximum`;
+    if (levelBar) levelBar.style.width = `${levelProgress}%`;
+    const trophies = [
+        { title: 'Premier départ', detail: 'Réaliser sa première séance', value: sessions.length, goal: 1, progress: `${Math.min(sessions.length, 1)}/1`, jersey: 'classic-blue' },
+        { title: 'Régulier', detail: 'Cumuler 5 séances', value: sessions.length, goal: 5, progress: `${Math.min(sessions.length, 5)}/5`, jersey: 'classic-green' },
+        { title: 'Peloton', detail: 'Cumuler 10 séances', value: sessions.length, goal: 10, progress: `${Math.min(sessions.length, 10)}/10`, jersey: 'tricolor' },
+        { title: 'Baroudeur', detail: 'Cumuler 25 séances', value: sessions.length, goal: 25, progress: `${Math.min(sessions.length, 25)}/25`, jersey: 'polka' },
+        { title: 'Centurion', detail: 'Cumuler 50 séances', value: sessions.length, goal: 50, progress: `${Math.min(sessions.length, 50)}/50`, jersey: 'rainbow' },
+        { title: 'Marathon', detail: 'Parcourir 100 km', value: totalDistance, goal: 100, progress: `${Math.min(Math.round(totalDistance), 100)} / 100 km`, jersey: 'gold' },
+        { title: 'Grand voyageur', detail: 'Parcourir 500 km', value: totalDistance, goal: 500, progress: `${Math.min(Math.round(totalDistance), 500)} / 500 km`, jersey: 'navy-red' },
+        { title: 'Endurant', detail: 'Cumuler 10 heures', value: totalTime, goal: 10, progress: `${Math.min(Math.round(totalTime * 10) / 10, 10)} / 10 h`, jersey: 'violet' },
+        { title: 'Ultra rouleur', detail: 'Cumuler 25 heures', value: totalTime, goal: 25, progress: `${Math.min(Math.round(totalTime * 10) / 10, 25)} / 25 h`, jersey: 'black-gold' },
+        { title: 'Sprinteur', detail: 'Atteindre 300 W', value: maxPower, goal: 300, progress: `${Math.min(Math.round(maxPower), 300)} / 300 W`, jersey: 'red-white' },
+        { title: 'Vélocité', detail: 'Atteindre 110 tr/min', value: maxCadence, goal: 110, progress: `${Math.min(Math.round(maxCadence), 110)} / 110 tr/min`, jersey: 'orange-teal' },
+        { title: 'Maillot arc-en-ciel', detail: 'Atteindre le niveau 6', value: level + 1, goal: 6, progress: `${Math.min(level + 1, 6)}/6`, jersey: 'rainbow' }
+    ];
+    const jersey = variant => `<svg class="trophy-jersey jersey-${variant}" viewBox="0 0 96 84" aria-hidden="true"><path class="jersey-body" d="M30 12 10 24l9 17 10-5v35h38V36l10 5 9-17-20-12-10 8H40z"></path><path class="jersey-collar" d="M40 20h16l-4 9H44z"></path><path class="jersey-band" d="M29 36h38v10H29z"></path><path class="jersey-detail" d="M47 36v10M53 36v10"></path><circle class="jersey-badge" cx="48" cy="59" r="7"></circle></svg>`;
+    const unlocked = trophies.filter(item => item.value >= item.goal).length;
+    if (count) count.textContent = `${unlocked}/${trophies.length} débloqués`;
+    const toggle = document.getElementById('profileTrophyToggle');
+    const showAll = window.profileTrophiesExpanded === true;
+    const sorted = trophies.slice().sort((a, b) => {
+        const unlockedDiff = Number(b.value >= b.goal) - Number(a.value >= a.goal);
+        return unlockedDiff || (a.goal - a.value) - (b.goal - b.value);
+    });
+    const visible = showAll ? sorted : sorted.slice(0, 4);
+    if (toggle) {
+        toggle.textContent = showAll ? 'Réduire la salle' : `Voir les ${trophies.length} trophées`;
+        toggle.onclick = () => { window.profileTrophiesExpanded = !showAll; renderProfileTrophyRoom(sessions); };
+    }
+    room.innerHTML = visible.map(item => {
+        const isUnlocked = item.value >= item.goal;
+        return `<article class="trophy-card${isUnlocked ? '' : ' locked'}">${jersey(item.jersey)}<h3>${item.title}</h3><p>${item.detail}</p><div class="trophy-progress">${item.progress}</div></article>`;
+    }).join('');
+}
+
+function renderProfileTrainingCalendar(sessions) {
+    const calendar = document.getElementById('profileTrainingCalendar');
+    const yearLabel = document.getElementById('profileCalendarYear');
+    if (!calendar) return;
+    const year = new Date().getFullYear();
+    const monthNames = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+    const dailyVolume = new Map();
+    sessions.forEach(session => {
+        const date = new Date(session.started_at || session.date);
+        if (date.getFullYear() !== year) return;
+        const key = `${year}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        dailyVolume.set(key, (dailyVolume.get(key) || 0) + (Number(session.duration_seconds) || 0));
+    });
+    const maxVolume = Math.max(1, ...dailyVolume.values());
+    const levelFor = volume => !volume ? 0 : (volume / maxVolume > .75 ? 4 : volume / maxVolume > .5 ? 3 : volume / maxVolume > .25 ? 2 : 1);
+    const latestSession = sessions.map(session => new Date(session.started_at || session.date))
+        .filter(date => date.getFullYear() === year && Number.isFinite(date.getTime()))
+        .sort((a, b) => b - a)[0];
+    const defaultMonth = latestSession ? latestSession.getMonth() : new Date().getMonth();
+    const state = window.profileCalendarState || (window.profileCalendarState = { year, month: defaultMonth, dailyVolume, maxVolume });
+    state.year = year;
+    state.dailyVolume = dailyVolume;
+    state.maxVolume = maxVolume;
+    state.month = Math.max(0, Math.min(11, state.month));
+    if (yearLabel) yearLabel.textContent = String(year);
+    const month = state.month;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const mondayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+    const cells = [];
+    for (let index = 0; index < 42; index++) {
+        const day = index - mondayOffset + 1;
+        if (day < 1 || day > daysInMonth) {
+            cells.push('<span class="calendar-day calendar-empty" aria-hidden="true"></span>');
+            continue;
+        }
+        const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const volume = dailyVolume.get(key) || 0;
+        const level = levelFor(volume);
+        cells.push(`<button type="button" class="calendar-day calendar-level-${level}" data-calendar-date="${key}" data-calendar-volume="${volume}">${day}</button>`);
+    }
+    calendar.innerHTML = `<div class="calendar-weekdays"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="calendar-days">${cells.join('')}</div>`;
+    const monthLabel = document.getElementById('profileCalendarMonth');
+    if (monthLabel) monthLabel.textContent = monthNames[month];
+    const prev = document.getElementById('profileCalendarPrev');
+    const next = document.getElementById('profileCalendarNext');
+    if (prev) { prev.disabled = month === 0; prev.onclick = () => { state.month--; renderProfileTrainingCalendar(sessions); }; }
+    if (next) { next.disabled = month === 11; next.onclick = () => { state.month++; renderProfileTrainingCalendar(sessions); }; }
+    const detail = document.getElementById('profileCalendarDetail');
+    calendar.querySelectorAll('[data-calendar-date]').forEach(day => day.addEventListener('click', () => {
+        const volume = Number(day.dataset.calendarVolume) || 0;
+        if (detail) detail.textContent = volume ? `${day.dataset.calendarDate} · ${Math.round(volume / 60)} min de séance${volume >= 120 ? 's' : ''}` : `${day.dataset.calendarDate} · aucune séance`;
+    }));
+}
 
 // --- GESTION DES PARAMÈTRES / RÉGLAGES ---
 window.updateSettingsSummaryUI = function() {

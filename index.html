@@ -126,6 +126,19 @@
                 <div class="section-heading"><h2>Volume récent</h2><span class="muted">30 derniers jours</span></div>
                 <div id="profileRecentStats" class="profile-recent-stats"></div>
             </section>
+            <section class="profile-records-section">
+                <div class="section-heading"><h2>Calendrier d’activité</h2><span id="profileCalendarYear" class="muted"></span></div>
+                <div class="calendar-controls"><button id="profileCalendarPrev" class="calendar-arrow" aria-label="Mois précédent">‹</button><strong id="profileCalendarMonth"></strong><button id="profileCalendarNext" class="calendar-arrow" aria-label="Mois suivant">›</button></div>
+                <div id="profileTrainingCalendar" class="training-calendar" aria-label="Calendrier mensuel des séances"></div>
+                <p id="profileCalendarDetail" class="calendar-detail" aria-live="polite">Sélectionnez une journée pour voir le volume.</p>
+                <div class="calendar-legend"><span>Moins</span><i class="calendar-level-0"></i><i class="calendar-level-1"></i><i class="calendar-level-2"></i><i class="calendar-level-3"></i><i class="calendar-level-4"></i><span>Plus</span></div>
+            </section>
+            <section class="profile-records-section">
+                <div class="section-heading"><h2>Salle des trophées</h2><span id="profileTrophyCount" class="muted"></span></div>
+                <div class="rider-level-card"><div id="profileLevelBadge" class="rider-level-badge">1</div><div class="rider-level-copy"><strong id="profileLevelName">Nouveau rouleur</strong><span id="profileLevelProgress">0 XP · prochain niveau à 100 XP</span><div class="rider-level-bar"><span id="profileLevelBar"></span></div></div></div>
+                <div id="profileTrophyRoom" class="trophy-room" aria-label="Trophées du profil"></div>
+                <button id="profileTrophyToggle" class="text-action trophy-toggle" type="button">Voir tous les trophées</button>
+            </section>
         </section>
 
         <section id="workouts" class="tab-content" aria-labelledby="workoutsTitle">
