@@ -45,16 +45,8 @@ function updateLiveMetrics() {
     const powerAvailable = state.isDemoMode || (state.gattConnected && state.lastPowerDataTime !== null && now - state.lastPowerDataTime <= config.POWER_FRESHNESS_MS);
     const speedAvailable = state.isDemoMode || (state.gattConnected && state.lastSpeedDataTime !== null && now - state.lastSpeedDataTime <= config.SPEED_FRESHNESS_MS);
 
-    // 1. Dashboard elements (conservation stricte des IDs existants)
-    const wattsEl = document.getElementById('wattsVal');
-    const speedEl = document.getElementById('speedVal');
-    const cadenceEl = document.getElementById('cadenceVal');
     const cadenceAvailable = state.isDemoMode || (state.gattConnected && state.lastCadenceDataTime !== null && now - state.lastCadenceDataTime <= config.CADENCE_FRESHNESS_MS);
-    if (wattsEl) wattsEl.innerText = powerAvailable ? Math.round(state.currentWatts) : '—';
-    if (speedEl) speedEl.innerText = speedAvailable ? state.currentSpeed.toFixed(1) : '—';
-    if (cadenceEl) cadenceEl.innerText = cadenceAvailable ? Math.round(state.currentCadence) : '—';
-
-    // 2. Kiosk Counter elements
+    // Compteur Kiosk
     const kioskWattsEl = document.getElementById('kioskWattsVal');
     const kioskSpeedEl = document.getElementById('kioskSpeedVal');
     const kioskCadenceEl = document.getElementById('kioskCadenceVal');
@@ -82,9 +74,6 @@ function updateLiveMetrics() {
     }
     const zoneColor = (window.getZoneColor) ? window.getZoneColor(zoneStr) : '#64748b';
     
-    const wattsCard = document.getElementById('wattsCard');
-    if (wattsCard) wattsCard.style.borderBottom = `4px solid ${zoneColor}`;
-
     const kioskWattsCard = document.getElementById('kioskWattsCard');
     if (kioskWattsCard) kioskWattsCard.style.borderBottomColor = zoneColor;
     if (window.CycloUI) window.CycloUI.renderTargetFeedback();
@@ -94,20 +83,8 @@ function syncControlsUI() {
     const isConn = (state.bleStatus === 'connected' || state.isDemoMode);
     const isRec = state.isRecording;
 
-    // Dashboard controls
-    const connectionControls = document.getElementById('connectionControls');
-    const sessionControls = document.getElementById('sessionControls');
-    const startBtn = document.getElementById('startBtn');
-    const stopBtn = document.getElementById('stopBtn');
-
-    if (connectionControls) connectionControls.style.display = !isConn ? 'flex' : 'none';
-    if (sessionControls) sessionControls.style.display = (isConn || isRec) ? 'flex' : 'none';
-    if (startBtn) startBtn.style.display = (isConn && !isRec) ? 'block' : 'none';
-    if (stopBtn) stopBtn.style.display = isRec ? 'block' : 'none';
-
-    // Kiosk Counter controls
+    // Contrôles du compteur Kiosk
     const kioskConnectBtn = document.getElementById('kioskConnectBtn');
-    const connectBtn = document.getElementById('connectBtn');
     const kioskDemoBtn = document.getElementById('kioskDemoBtn');
     const kioskStartBtn = document.getElementById('kioskStartBtn');
     const kioskStopBtn = document.getElementById('kioskStopBtn');
@@ -117,7 +94,6 @@ function syncControlsUI() {
         kioskConnectBtn.style.display = isConn ? 'none' : 'inline-flex';
         kioskConnectBtn.innerText = state.device ? 'Reconnecter' : 'Connecter';
     }
-    if (connectBtn) connectBtn.innerText = state.device ? 'Reconnecter' : 'Connecter le home trainer';
     if (kioskDemoBtn) kioskDemoBtn.style.display = (!isConn && !isRec && devMode) ? 'inline-flex' : 'none';
     if (kioskStartBtn) kioskStartBtn.style.display = (isConn && !isRec) ? 'flex' : 'none';
     if (kioskStopBtn) kioskStopBtn.style.display = isRec ? 'flex' : 'none';

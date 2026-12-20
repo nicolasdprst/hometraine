@@ -1,7 +1,6 @@
 // --- GESTION DE LA SESSION DE SPORT, DU WAKE LOCK & DU GRAPHIQUE ---
 
 let sessionTickInterval = null;
-let chartInstance = null;
 let wakeLockSentinel = null;
 let lastBackupElapsed = 0;
 
@@ -84,48 +83,6 @@ function updateWakeLockUI() {
     }
 }
 
-// --- INITIALISATION GRAPHIQUE ---
-function initChart() {
-    const canvas = document.getElementById('mainChart');
-    if (!canvas) return;
-    
-    // Si Chart.js n'est pas encore disponible
-    if (typeof Chart === 'undefined') {
-        console.warn('Chart.js non disponible au moment de initChart');
-        return;
-    }
-
-    const ctx = canvas.getContext('2d');
-    Chart.defaults.color = '#94a3b8';
-    chartInstance = new Chart(ctx, {
-        type: 'line',
-        data: { 
-            labels: [], 
-            datasets: [
-                { label: 'Puissance (W)', borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', data: [], yAxisID: 'y' },
-                { label: 'Vitesse (km/h)', borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.0)', data: [], yAxisID: 'y1' }
-            ] 
-        },
-        options: { 
-            responsive: true, maintainAspectRatio: false, animation: false,
-            elements: { point: { radius: 0 } },
-            scales: { 
-                y: { type: 'linear', display: true, position: 'left', title: {display: true, text: 'Watts'} },
-                y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, title: {display: true, text: 'km/h'} }
-            } 
-        }
-    });
-}
-
-function renderChartData() {
-    if (!chartInstance) return;
-    const displayLen = 600;
-    chartInstance.data.labels = state.sessionData.time.slice(-displayLen).map(t => formatTime(t));
-    chartInstance.data.datasets[0].data = state.sessionData.watts.slice(-displayLen);
-    chartInstance.data.datasets[1].data = state.sessionData.speed.slice(-displayLen);
-    chartInstance.update();
-}
-
 // --- DÉBUT DE SESSION ---
 function startSession() {
     if (state.isRecording || (!state.isDemoMode && !state.gattConnected)) return;
@@ -167,23 +124,6 @@ function startSession() {
     state.lastTickMonotonic = state.sessionStartMonotonic;
     state.lastTickWallTime = Date.now();
     
-    // Réinitialisation des affichages Dashboard
-    const resetFields = {
-        'wattsMaxVal': '0',
-        'speedMaxVal': '0.0',
-        'caloriesVal': '0',
-        'workVal': '0',
-        'durationVal': '00:00',
-        'distanceVal': '📏 0.0 km',
-        'avgWattsVal': 'Moyenne: 0 W',
-        'avgSpeedVal': 'Moyenne: 0.0 km/h',
-        'avgCadenceVal': 'Moyenne: 0 tr/min'
-    };
-    for (const [id, val] of Object.entries(resetFields)) {
-        const el = document.getElementById(id);
-        if (el) el.innerText = val;
-    }
-
     // Réinitialisation des affichages Compteur
     const kioskResetFields = {
         'kioskDurationVal': '00:00',
@@ -196,17 +136,10 @@ function startSession() {
         if (el) el.innerText = val;
     }
 
-    if (chartInstance) {
-        chartInstance.data.labels = [];
-        chartInstance.data.datasets[0].data = [];
-        chartInstance.data.datasets[1].data = [];
-        chartInstance.update();
-    }
-    
     // Activer Screen Wake Lock
     requestWakeLock();
     
-    // Synchroniser les contrôles (afficher bouton TERMINER sur Compteur & Dashboard)
+    // Synchroniser les contrôles du compteur
     syncControlsUI();
     if (window.CycloUI) window.CycloUI.renderCounter();
     
@@ -242,9 +175,7 @@ function stopSession() {
     // Libérer Screen Wake Lock
     releaseWakeLock();
     
-    // Masquer les bandeaux d'entraînement
-    const wb = document.getElementById('workoutBanner');
-    if (wb) wb.classList.remove('active');
+    // Masquer le bandeau d'entraînement du compteur
     const kwb = document.getElementById('kioskWorkoutBanner');
     if (kwb) kwb.classList.remove('active');
     
@@ -323,35 +254,8 @@ function tick() {
 
     const avgW = state.powerMeasureTime > 0 ? Math.round(state.sumWatts / state.powerMeasureTime) : 0;
     const avgS = state.speedMeasureTime > 0 ? (state.sumSpeed / state.speedMeasureTime).toFixed(1) : '0.0';
-    const avgC = state.cadenceMeasureTime > 0 ? Math.round(state.sumCadence / state.cadenceMeasureTime) : 0;
     const distKm = (state.totalDistanceM / 1000).toFixed(2);
     const timeStr = formatTime(state.elapsedTime);
-    const workKJ = Math.round(state.totalWorkJ / 1000);
-    const caloriesKcal = workKJ;
-
-    if (state.currentTab === 'dashboard') {
-        // Mise à jour Dashboard uniquement lorsqu'il est visible.
-        const avgWattsEl = document.getElementById('avgWattsVal');
-        const avgSpeedEl = document.getElementById('avgSpeedVal');
-        const avgCadenceEl = document.getElementById('avgCadenceVal');
-        const durationEl = document.getElementById('durationVal');
-        const distanceEl = document.getElementById('distanceVal');
-        const wattsMaxEl = document.getElementById('wattsMaxVal');
-        const speedMaxEl = document.getElementById('speedMaxVal');
-        const caloriesEl = document.getElementById('caloriesVal');
-        const workEl = document.getElementById('workVal');
-
-        if (avgWattsEl) avgWattsEl.innerText = `Moyenne: ${avgW} W`;
-        if (avgSpeedEl) avgSpeedEl.innerText = `Moyenne: ${avgS} km/h`;
-        if (avgCadenceEl) avgCadenceEl.innerText = `Moyenne: ${avgC} tr/min`;
-        if (durationEl) durationEl.innerText = timeStr;
-        if (distanceEl) distanceEl.innerText = `📏 ${distKm} km`;
-        if (wattsMaxEl) wattsMaxEl.innerText = Math.round(state.maxWatts);
-        if (speedMaxEl) speedMaxEl.innerText = state.maxSpeed.toFixed(1);
-        if (caloriesEl) caloriesEl.innerText = caloriesKcal;
-        if (workEl) workEl.innerText = workKJ;
-
-    }
 
     if (state.currentTab === 'compteur') {
         // Mise à jour Compteur uniquement lorsqu'il est visible.
@@ -370,7 +274,6 @@ function tick() {
 
     // Le calcul de l'entraînement reste actif quel que soit l'onglet.
     advanceWorkout(rawElapsedMs / 1000);
-    if (state.currentTab === 'dashboard') updateWorkoutBanner();
     if (state.currentTab === 'compteur') updateKioskWorkoutBanner();
 
     // null représente une mesure absente ; ce n'est jamais une fausse mesure à 0.
@@ -414,11 +317,6 @@ function tick() {
         }
     }
 
-    // OPTIMISATION PERFORMANCE :
-    // On ne recalcule et ne rafraîchit Chart.js QUE si l'onglet Dashboard est visible !
-    if (state.currentTab === 'dashboard') {
-        renderChartData();
-    }
 }
 
 // Vérification au démarrage d'une éventuelle séance interrompue par crash/batterie
@@ -525,12 +423,9 @@ function updateKioskWorkoutBanner() {
 
 // Expositions globales
 window.sessionTickInterval = sessionTickInterval;
-window.chartInstance = chartInstance;
-window.initChart = initChart;
 window.startSession = startSession;
 window.stopSession = stopSession;
 window.tick = tick;
-window.renderChartData = renderChartData;
 window.requestWakeLock = requestWakeLock;
 window.releaseWakeLock = releaseWakeLock;
 window.updateWakeLockUI = updateWakeLockUI;

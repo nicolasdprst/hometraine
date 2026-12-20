@@ -20,18 +20,7 @@ window.showAppToast = function(message, type = 'success') {
 
 window.addEventListener('DOMContentLoaded', async () => {
     if (window.supabaseClient) await window.supabaseClient.ready();
-    // 1. Boutons Dashboard (conservation stricte des IDs existants)
-    const connectBtn = document.getElementById('connectBtn');
-    const demoBtn = document.getElementById('demoBtn');
-    const startBtn = document.getElementById('startBtn');
-    const stopBtn = document.getElementById('stopBtn');
-
-    if (connectBtn) connectBtn.onclick = connectTrainer;
-    if (demoBtn) demoBtn.onclick = startDemo;
-    if (startBtn) startBtn.onclick = startSession;
-    if (stopBtn) stopBtn.onclick = stopSession;
-
-    // 2. Boutons Kiosk Compteur
+    // Boutons Kiosk Compteur
     const kioskConnectBtn = document.getElementById('kioskConnectBtn');
     const kioskDemoBtn = document.getElementById('kioskDemoBtn');
     const kioskStartBtn = document.getElementById('kioskStartBtn');
@@ -42,15 +31,14 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (kioskStartBtn) kioskStartBtn.onclick = startSession;
     if (kioskStopBtn) kioskStopBtn.onclick = stopSession;
 
-    // 3. Initialisation Multi-Profils & Supabase
+    // Initialisation Multi-Profils & Supabase
     if (window.profilesManager) {
         await window.profilesManager.init();
     }
 
-    // 4. Initialisations interface & graphiques
+    // Initialisations interface
     loadSettings();
     renderHistory();
-    initChart();
     syncControlsUI();
     updateWakeLockUI();
     updateSupabaseAccountUI();
@@ -194,7 +182,6 @@ window.closeSettingsModal = function(id) {
 
 function loadSettings() {
     const savedFtp = localStorage.getItem('userFTP');
-    const demoBtn = document.getElementById('demoBtn');
     const kioskDemoBtn = document.getElementById('kioskDemoBtn');
     
     if (savedFtp) {
@@ -208,7 +195,6 @@ function loadSettings() {
     const devMode = localStorage.getItem('devMode') === 'true';
     const devModeToggle = document.getElementById('devModeToggle');
     if (devModeToggle) devModeToggle.checked = devMode;
-    if (demoBtn) demoBtn.style.display = devMode ? 'block' : 'none';
     if (kioskDemoBtn && state.bleStatus === 'disconnected') {
         kioskDemoBtn.style.display = devMode ? 'flex' : 'none';
     }

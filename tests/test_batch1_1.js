@@ -21,8 +21,7 @@ function testPostgresCompatibleIdFallback() {
 
 async function testControlsAndBleLifecycle() {
     const elements = {};
-    ['connectionControls', 'sessionControls', 'startBtn', 'stopBtn', 'connectBtn',
-        'kioskConnectBtn', 'kioskDemoBtn', 'kioskStartBtn', 'kioskStopBtn']
+    ['kioskConnectBtn', 'kioskDemoBtn', 'kioskStartBtn', 'kioskStopBtn']
         .forEach(id => { elements[id] = { style: {}, innerText: '' }; });
 
     let demoLoopCount = 0;
@@ -47,11 +46,8 @@ async function testControlsAndBleLifecycle() {
     loadScript('js/bluetooth.js', context);
     context.syncControlsUI();
 
-    assert.strictEqual(elements.stopBtn.style.display, 'block');
     assert.strictEqual(elements.kioskStopBtn.style.display, 'flex');
-    assert.strictEqual(elements.startBtn.style.display, 'none');
     assert.strictEqual(elements.kioskStartBtn.style.display, 'none');
-    assert.strictEqual(elements.connectionControls.style.display, 'flex');
     assert.strictEqual(elements.kioskConnectBtn.innerText, 'Reconnecter');
 
     context.state.isRecording = false;

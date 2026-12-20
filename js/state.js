@@ -9,38 +9,7 @@ const config = {
     SPEED_FRESHNESS_MS: 5000,
     CADENCE_FRESHNESS_MS: 5000,
     BLE_NOTIFICATION_STALE_MS: 6000,
-    MAX_INTEGRATION_STEP_MS: 2000,
-    workoutsDB: {
-        'endurance45': {
-            name: 'Échauffement & Endurance',
-            steps: [
-                { type: 'Z1', duration: 10 * 60, desc: 'Échauffement' },
-                { type: 'Z2', duration: 30 * 60, desc: 'Endurance' },
-                { type: 'Z1', duration: 5 * 60, desc: 'Retour au calme' }
-            ]
-        },
-        'intervals3030': {
-            name: 'Intervalles 30/30',
-            steps: [
-                { type: 'Z2', duration: 10 * 60, desc: 'Échauffement' },
-                ...Array(10).fill().flatMap(() => [
-                    { type: 'Z5', duration: 30, desc: 'Effort Maximal !' },
-                    { type: 'Z1', duration: 30, desc: 'Récupération' }
-                ]),
-                { type: 'Z1', duration: 10 * 60, desc: 'Retour au calme' }
-            ]
-        },
-        'sweetspot': {
-            name: 'Sweet Spot',
-            steps: [
-                { type: 'Z2', duration: 10 * 60, desc: 'Échauffement' },
-                { type: 'Z3', duration: 10 * 60, desc: 'Sweet Spot 1' },
-                { type: 'Z1', duration: 5 * 60, desc: 'Récup active' },
-                { type: 'Z3', duration: 10 * 60, desc: 'Sweet Spot 2' },
-                { type: 'Z1', duration: 5 * 60, desc: 'Retour au calme' }
-            ]
-        }
-    }
+    MAX_INTEGRATION_STEP_MS: 2000
 };
 
 const state = {
@@ -110,6 +79,7 @@ window.config = config;
 window.state = state;
 
 // UUID v4 compatible avec les navigateurs antérieurs à crypto.randomUUID().
+// Source unique utilisée par les profils, les séances et la synchronisation.
 function createCycloDashId() {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
         return crypto.randomUUID();

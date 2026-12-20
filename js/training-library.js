@@ -70,5 +70,4 @@
     const byId = Object.freeze(list.reduce((map, item) => { map[item.id] = item; return map; }, {}));
     const api = Object.freeze({ list: Object.freeze(list), byId, get: id => byId[id] || null });
     root.CycloTrainingLibrary = api;
-    if (root.config) root.config.workoutsDB = byId;
 })(typeof window !== 'undefined' ? window : globalThis);

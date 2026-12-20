@@ -8,12 +8,12 @@ Ce dossier regroupe l'ensemble de la logique applicative de CycloDash en JavaScr
 
 | Fichier | Rôle & Responsabilité |
 | :--- | :--- |
-| **`state.js`** | Déclaration de l'état réactif global (`state`), des seuils de fraîcheur et de la base d'entraînements (`config.workoutsDB`). Fournit également le générateur d'identifiants UUID v4 standard `createCycloDashId()`. |
+| **`state.js`** | Déclaration de l'état réactif global (`state`), des seuils de fraîcheur et du générateur d'identifiants UUID v4 standard `createCycloDashId()`. |
 | **`profiles.js`** | Gestion multi-profils (mode Kiosk) : modale de sélection obligatoire au démarrage (*"Qui pédale aujourd'hui ?"*), création/édition de profils (nom, FTP, couleur d'avatar, e-mail de notification), calcul des initiales et synchronisation avec Supabase. |
 | **`bluetooth.js`** | Connexion Web Bluetooth Low Energy (GATT). Abonnement aux services normalisés `0x1818` (Cycling Power) et `0x1816` (Cycling Speed & Cadence), décodage des trames binaires, gestion des pertes de signal (`stale` après 6s) et simulateur de cycliste (mode démo). |
 | **`session.js`** | Gestion de la séance en cours (démarrage, pause, arrêt). Horloge monotone, intégration trapézoïdale de l'énergie mécanique ($J \rightarrow kJ/kcal$) et de la distance, maintien de l'écran actif via l'API Screen Wake Lock et mise à jour du tracé en temps réel sur Chart.js. |
-| **`workout.js`** | Moteur des séances d'entraînement par intervalles. Calcul des cibles de puissance personnalisées selon la FTP du profil, avancement des paliers d'effort et mise à jour de la jauge et de la roadmap. |
-| **`training-library.js`** | Bibliothèque locale de 32 séances avec identifiants stables, objectifs, difficulté, durées, cibles FTP et séances de vélocité en tr/min. |
+| **`workout.js`** | Moteur des séances d'entraînement par intervalles. Résolution des séances via `CycloTrainingLibrary`, calcul des cibles de puissance personnalisées selon la FTP du profil et avancement des paliers d'effort du compteur. |
+| **`training-library.js`** | Source unique de la bibliothèque locale de 32 séances avec identifiants stables, objectifs, difficulté, durées, cibles FTP et séances de vélocité en tr/min. |
 | **`ftp-estimator.js`** | Contrôle durée/couverture/cohérence, règle des 95 % sur 20 minutes, confiance et provenance. Ne modifie jamais silencieusement un profil. |
 | **`training-recommendations.js`** | Classement prudent selon objectif, volume récent, disponibilité et ressentis, sans service externe. |
 | **`training-feedback.js`** | Validation et persistance du ressenti avec vérification du profil propriétaire. |

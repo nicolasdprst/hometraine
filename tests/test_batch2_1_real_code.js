@@ -117,6 +117,9 @@ async function testIsolationProfileSyncAndXss() {
         countSessionsForProfile: async () => 0,
         deleteProfile: async () => null
     };
+    // Les profils utilisent le générateur centralisé déclaré par state.js,
+    // comme dans l'ordre de chargement réel de l'application.
+    vm.runInContext(source('js/state.js'), context, { filename: 'js/state.js' });
     vm.runInContext(source('js/profiles.js'), context, { filename: 'js/profiles.js' });
     context.profilesManager.profiles = [{
         id: context.createCycloDashId(), display_name: '<img src=x onerror=alert(1)>', ftp_watts: 200,

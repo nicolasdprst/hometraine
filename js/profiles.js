@@ -2,17 +2,6 @@
 
 const PROFILE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
 
-function createCycloDashId() {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-    const bytes = new Uint8Array(16);
-    if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(bytes);
-    else for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
-    bytes[6] = (bytes[6] & 15) | 64;
-    bytes[8] = (bytes[8] & 63) | 128;
-    const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
 function validProfileColor(color) {
     return PROFILE_COLORS.includes(color) ? color : PROFILE_COLORS[0];
 }
@@ -25,8 +14,6 @@ function isValidProfileEmail(value) {
     const email = normalizeProfileEmail(value);
     return email === '' || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(email);
 }
-
-window.createCycloDashId = createCycloDashId;
 
 const profilesManager = {
     profiles: [],
