@@ -30,8 +30,8 @@
         const trainedRecently = stats.session_count_7d >= Math.max(2, Number(profile && profile.sessions_per_week) || 3);
         const intensityPreference = profile && profile.intensity_preference || 'balanced';
         const goalCategories = {
-            restart: ['Découverte', 'Endurance', 'Récupération'], endurance: ['Endurance', 'Tempo / Sweet Spot'],
-            general_progress: ['Endurance', 'Tempo / Sweet Spot', 'Récupération'], ftp: ['Tempo / Sweet Spot', 'Seuil', 'Endurance'],
+            restart: ['Découverte', 'Endurance', 'Récupération'], endurance: ['Endurance', 'Tempo / Sweet Spot', 'Vélocité'],
+            general_progress: ['Endurance', 'Tempo / Sweet Spot', 'Vélocité', 'Récupération'], ftp: ['Tempo / Sweet Spot', 'Seuil', 'Endurance'],
             performance: ['Seuil', 'VO2max', 'Tempo / Sweet Spot']
         }[goal] || ['Endurance', 'Tempo / Sweet Spot'];
 

@@ -99,6 +99,7 @@
 
             <div class="ride-stats" aria-label="Statistiques en direct">
                 <div><small>Vitesse</small><strong><span id="kioskSpeedVal" class="is-idle">0.0</span> <span>km/h</span></strong></div>
+                <div><small>Cadence</small><strong><span id="kioskCadenceVal" class="is-idle">0</span> <span>tr/min</span></strong></div>
                 <div><small>Durée</small><strong id="kioskDurationVal">00:00</strong></div>
                 <div><small>Distance</small><strong><span id="kioskDistanceVal">0.00</span> <span>km</span></strong></div>
             </div>
@@ -124,7 +125,7 @@
             <section class="content-section">
                 <div class="section-heading"><h2>Toutes les séances</h2><button class="text-action" onclick="selectWorkout(null); switchTab('compteur')">Roule libre</button></div>
                 <div class="filter-pills" aria-label="Filtres des entraînements">
-                    <label><span>Objectif</span><select id="workoutCategoryFilter" onchange="CycloTrainingUI.filterWorkouts()"><option value="">Tous</option><option>Découverte</option><option>Endurance</option><option>Tempo / Sweet Spot</option><option>Seuil</option><option>VO2max</option><option>Récupération</option><option>Évaluation</option></select></label>
+                    <label><span>Objectif</span><select id="workoutCategoryFilter" onchange="CycloTrainingUI.filterWorkouts()"><option value="">Tous</option><option>Découverte</option><option>Endurance</option><option>Vélocité</option><option>Force / Musculaire</option><option>Tempo / Sweet Spot</option><option>Seuil</option><option>VO2max</option><option>Récupération</option><option>Évaluation</option></select></label>
                     <label><span>Durée</span><select id="workoutDurationFilter" onchange="CycloTrainingUI.filterWorkouts()"><option value="">Toutes</option><option value="30">≤ 30 min</option><option value="45">≤ 45 min</option><option value="60">≤ 60 min</option><option value="90">≤ 90 min</option></select></label>
                     <label><span>Niveau</span><select id="workoutDifficultyFilter" onchange="CycloTrainingUI.filterWorkouts()"><option value="">Tous</option><option value="2">Facile</option><option value="3">Modéré</option><option value="5">Tous niveaux</option></select></label>
                 </div>
@@ -348,7 +349,7 @@
 
     <div id="deleteSessionModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteSessionTitle" style="display:none"><div class="modal-card"><span class="modal-kicker danger-text">Suppression</span><h2 id="deleteSessionTitle">Supprimer cette séance&nbsp;?</h2><p id="deleteSessionDescription" class="muted">Cette action supprimera l’activité et ses mesures enregistrées.</p><div class="button-row"><button id="cancelDeleteSessionBtn" class="btn btn-secondary">Annuler</button><button id="confirmDeleteSessionBtn" class="btn btn-danger">Supprimer</button></div></div></div>
     <div id="sessionDetailsModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="sessionDetailsTitle" style="display:none"><div class="modal-card session-details-dialog"><h2 id="sessionDetailsTitle">Détails de la séance</h2><div id="sessionDetailsContent" class="session-details-content"></div><button id="closeSessionDetailsBtn" class="btn btn-primary btn-wide">Fermer</button></div></div>
-    <div id="workoutDetailModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="workoutDetailTitle" style="display:none"><div class="modal-card workout-detail-card"><h2 id="workoutDetailTitle"></h2><div id="workoutDetailContent"></div><button class="btn btn-primary btn-wide" onclick="document.getElementById('workoutDetailModal').style.display='none'">Fermer</button></div></div>
+    <div id="workoutDetailModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="workoutDetailTitle" style="display:none"><div class="modal-card workout-detail-card"><h2 id="workoutDetailTitle"></h2><div id="workoutDetailContent"></div><button class="btn btn-primary btn-wide workout-detail-close-btn" onclick="document.getElementById('workoutDetailModal').style.display='none'">Fermer</button></div></div>
     <div id="ftpProposalModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ftpProposalTitle" style="display:none"><div class="modal-card"><span class="modal-kicker">Analyse</span><h2 id="ftpProposalTitle">Proposition de FTP</h2><p id="ftpProposalText"></p><p id="ftpProposalExplanation" class="muted"></p><div class="button-row"><button class="btn btn-primary" onclick="CycloTrainingUI.decideFtp('accept')">Accepter</button><button class="btn btn-secondary" onclick="CycloTrainingUI.decideFtp('defer')">Plus tard</button><button class="btn btn-secondary danger-text" onclick="CycloTrainingUI.decideFtp('reject')">Refuser</button></div></div></div>
 
     <div id="postSessionModal" class="session-summary" role="dialog" aria-modal="true" aria-labelledby="postSessionTitle" style="display:none">

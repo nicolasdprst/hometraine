@@ -1,5 +1,5 @@
-// Version: cyclodash-v27-email-modal-layer
-const CACHE_NAME = 'cyclodash-v27-email-modal-layer';
+// Version: cyclodash-v28-training-cadence
+const CACHE_NAME = 'cyclodash-v28-training-cadence';
 const ASSETS = [
   './index.html',
   './css/variables.css',

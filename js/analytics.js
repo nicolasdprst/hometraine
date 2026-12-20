@@ -43,6 +43,7 @@ const CycloAnalytics = (() => {
                 ts: (rawData.timestamps && rawData.timestamps[i]) || null,
                 watts: sanitizeNumber(rawData.watts && rawData.watts[i]),
                 speed: sanitizeNumber(rawData.speed && rawData.speed[i]),
+                cadence: sanitizeNumber(rawData.cadence && rawData.cadence[i]),
                 distance: sanitizeNumber(rawData.distance && rawData.distance[i])
             });
         }
@@ -132,6 +133,10 @@ const CycloAnalytics = (() => {
         let sumSpeedWeighted = 0, maxSpeed = 0;
         let speedMeasureTime = 0;
 
+        // Cadence
+        let sumCadenceWeighted = 0, maxCadence = 0;
+        let cadenceMeasureTime = 0;
+
         // Distance et travail
         let totalWorkJ = 0;
         let lastValidDistance = null;
@@ -158,7 +163,13 @@ const CycloAnalytics = (() => {
                 if (p.speed > maxSpeed) maxSpeed = p.speed;
             }
 
-            if ((p.watts !== null || p.speed !== null) && dt > 0) {
+            if (p.cadence !== null && dt > 0) {
+                sumCadenceWeighted += p.cadence * dt;
+                cadenceMeasureTime += dt;
+                if (p.cadence > maxCadence) maxCadence = p.cadence;
+            }
+
+            if ((p.watts !== null || p.speed !== null || p.cadence !== null) && dt > 0) {
                 validDataTime += dt;
             }
             if (((p.watts !== null && p.watts > 0) || (p.speed !== null && p.speed > 0.5)) && dt > 0) {
@@ -173,6 +184,7 @@ const CycloAnalytics = (() => {
 
         const avgPower = powerMeasureTime > 0 ? sumPowerWeighted / powerMeasureTime : null;
         const avgSpeed = speedMeasureTime > 0 ? sumSpeedWeighted / speedMeasureTime : null;
+        const avgCadence = cadenceMeasureTime > 0 ? sumCadenceWeighted / cadenceMeasureTime : null;
         const totalWorkKJ = totalWorkJ / 1000;
         const energyKcal = Math.round(totalWorkKJ);
         const distanceM = maxDistance || (lastValidDistance || 0);
@@ -188,6 +200,9 @@ const CycloAnalytics = (() => {
             maxPower: Math.round(maxWatts),
             avgSpeed: avgSpeed !== null ? parseFloat(avgSpeed.toFixed(1)) : null,
             maxSpeed: parseFloat(maxSpeed.toFixed(1)),
+            cadenceMeasureTime: Math.round(cadenceMeasureTime),
+            avgCadence: avgCadence !== null ? Math.round(avgCadence) : null,
+            maxCadence: Math.round(maxCadence),
             totalWorkKJ: Math.round(totalWorkKJ),
             energyKcal,
             distanceKm: parseFloat((distanceM / 1000).toFixed(2)),
@@ -541,7 +556,8 @@ const CycloAnalytics = (() => {
         if (hasDetailedData) {
             result.chartData = {
                 power: downsampleForChart(points, 'watts', DOWNSAMPLE_TARGET),
-                speed: downsampleForChart(points, 'speed', DOWNSAMPLE_TARGET)
+                speed: downsampleForChart(points, 'speed', DOWNSAMPLE_TARGET),
+                cadence: downsampleForChart(points, 'cadence', DOWNSAMPLE_TARGET)
             };
         }
 

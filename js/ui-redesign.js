@@ -130,7 +130,11 @@
         const current = stepAt(root.state.activeWorkout, number(root.state.elapsedTime));
         const isFtpTest = !!(root.state.activeWorkout && root.state.activeWorkout.is_ftp_test);
         const target = stepTarget(current && current.step, root.state.ftp);
+        const cadenceTarget = current && current.step && number(current.step.cadence_target) > 0 ? number(current.step.cadence_target) : null;
+        const cadenceMin = current && current.step && number(current.step.cadence_min) > 0 ? number(current.step.cadence_min) : cadenceTarget;
+        const cadenceMax = current && current.step && number(current.step.cadence_max) > 0 ? number(current.step.cadence_max) : cadenceTarget;
         const power = rollingPower(5);
+        const cadence = number(root.state.currentCadence, null);
         const enabled = root.state.displaySettings ? root.state.displaySettings.zoneFeedbackEnabled : localStorage.getItem('zoneFeedbackEnabled') !== 'false';
 
         const badge = el('targetStatusBadge');
@@ -148,7 +152,7 @@
             return;
         }
 
-        if (!current || !target) {
+        if (!current || (!target && !cadenceTarget)) {
             targetState = 'neutral';
             badge.style.display = 'none';
             if (root.state.activeWorkout && !number(root.state.ftp)) {
@@ -168,30 +172,44 @@
             return;
         }
 
+        if (!target && cadenceTarget) {
+            badge.style.display = 'inline-flex';
+            badge.className = 'target-badge neutral';
+            badge.textContent = `Cadence cible · ${cadenceMin}–${cadenceMax} tr/min`;
+            detail.textContent = `${current.step.desc} · priorité à la fluidité`;
+            document.body.classList.remove('zone-ok', 'zone-high', 'zone-low');
+            return;
+        }
+
         badge.style.display = 'inline-flex';
         const rangeLow = Math.round(target * (1 - TARGET_TOLERANCE));
         const rangeHigh = Math.round(target * (1 + TARGET_TOLERANCE));
         const pct = number(root.state.ftp) ? Math.round(target / number(root.state.ftp) * 100) : 0;
-        detail.textContent = cogganZoneString(current.step.type, pct);
+        detail.textContent = `${cogganZoneString(current.step.type, pct)}${cadenceTarget ? ` · ${cadenceMin}–${cadenceMax} tr/min` : ''}`;
 
         const isActivelyRiding = root.state.isRecording && !root.state.isPaused && Number.isFinite(power) && power > 0;
-        if (isActivelyRiding) {
+        const cadenceState = cadenceTarget && Number.isFinite(cadence) && cadence > 0
+            ? (cadence < cadenceMin ? 'low' : cadence > cadenceMax ? 'high' : 'ok')
+            : null;
+        if (cadenceState) {
+            targetState = cadenceState;
+        } else if (isActivelyRiding) {
             targetState = classifyTarget(power, target, targetState);
         } else {
             targetState = 'neutral';
         }
 
         if (targetState === 'high') {
-            const diff = Math.round(power - target);
+            const diff = cadenceState ? Math.round(cadence - cadenceMax) : Math.round(power - target);
             badge.className = 'target-badge high';
-            badge.textContent = `↑ Trop haut · +${diff} W`;
+            badge.textContent = cadenceState ? `↑ Cadence trop haute · +${diff} tr/min` : `↑ Trop haut · +${diff} W`;
         } else if (targetState === 'low') {
-            const diff = Math.round(target - power);
+            const diff = cadenceState ? Math.round(cadenceMin - cadence) : Math.round(target - power);
             badge.className = 'target-badge low';
-            badge.textContent = `↓ Trop bas · −${diff} W`;
+            badge.textContent = cadenceState ? `↓ Cadence trop basse · −${diff} tr/min` : `↓ Trop bas · −${diff} W`;
         } else {
             badge.className = 'target-badge ok';
-            badge.textContent = `Dans la cible · ${rangeLow}–${rangeHigh} W`;
+            badge.textContent = cadenceState ? `Cadence stable · ${cadenceMin}–${cadenceMax} tr/min` : `Dans la cible · ${rangeLow}–${rangeHigh} W`;
         }
 
         document.body.classList.remove('zone-ok', 'zone-high', 'zone-low');
@@ -309,6 +327,7 @@
                 ['Durée', root.formatTime(number(session.duration_seconds))],
                 ['Distance', `${(number(session.distance_meters) / 1000).toFixed(1)} km`],
                 ['Moyenne', `${Math.round(number(session.avg_power_watts))} W`],
+                ['Cadence', `${Math.round(number(session.avg_cadence_rpm))} tr/min`],
                 ['Max', `${Math.round(number(session.max_power_watts))} W`],
                 ['Travail', `${Math.round(number(session.total_work_kj))} kJ`],
                 ['Énergie', `${Math.round(session.energy_kcal || number(session.total_work_kj))} kcal`]

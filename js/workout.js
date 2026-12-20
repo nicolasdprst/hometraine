@@ -21,11 +21,12 @@ function getZoneTargetString(zoneStr) {
 
 function getWorkoutStepGuidance(workout, step) {
     if (!step) return 'Sans consigne';
+    const cadence = step.cadence_target ? ` · ${step.cadence_min}–${step.cadence_max} tr/min` : '';
     if (workout && workout.is_ftp_test) {
         const rpe = step.rpe ? `RPE ${step.rpe}` : 'Au ressenti';
         return step.effort_cue ? `${rpe} · ${step.effort_cue}` : rpe;
     }
-    return `Zone ${step.type} (${getZoneTargetString(step.type)})`;
+    return `Zone ${step.type} (${getZoneTargetString(step.type)})${cadence}`;
 }
 
 function getZoneColor(zoneStr) {
