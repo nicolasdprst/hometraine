@@ -418,6 +418,24 @@ function testSessionDetailLogic() {
     console.log('✓ Résolution FTP (historique vs actuelle) validée.');
 }
 
+function testPerformanceSummary() {
+    const current = {
+        id: 'current', avg_power_watts: 210, max_power_watts: 420,
+        avg_cadence_rpm: 94, duration_seconds: 3600,
+        best_efforts: { 60: 300 }
+    };
+    const previous = [{
+        id: 'previous', avg_power_watts: 190, max_power_watts: 400,
+        avg_cadence_rpm: 90, duration_seconds: 3000,
+        best_efforts: { 60: 310 }
+    }];
+    const summary = CycloAnalytics.buildPerformanceSummary(current, previous);
+    assert.strictEqual(summary.current.find(item => item.key === 'avg_power_watts').delta, 20);
+    assert(summary.records.some(item => item.label === 'Puissance moyenne'), 'La progression de puissance doit être détectée');
+    assert(!summary.records.some(item => item.label.includes('Meilleur effort')), 'Un effort inférieur ne doit pas créer de record');
+    assert.strictEqual(summary.bestSessions[0].id, 'current');
+}
+
 function testVisualAndContractChecks() {
     console.log('--- Test 4.2 : Contrat visuel et structure des fichiers Batch 4 ---');
 
@@ -445,7 +463,8 @@ function testVisualAndContractChecks() {
     assert(/#emailSessionModal\s*\{[^}]*z-index:\s*16\d{2}/.test(appCss), 'La modale e-mail doit passer au-dessus de la fiche de séance');
 
     // Vérifications Service Worker
-    assert(sw.includes('cyclodash-v29-sw-cache-bypass'), 'Service Worker doit avoir le cache courant');
+    assert(sw.includes('cyclodash-v30-network-first'), 'Service Worker doit avoir le cache courant');
+    assert(sw.includes('fetch(e.request)'), 'Service Worker doit privilégier la ressource réseau en ligne');
     assert(sw.includes('./css/session-detail.css'), 'Service Worker doit mettre en cache session-detail.css');
     assert(sw.includes('./js/analytics.js'), 'Service Worker doit mettre en cache analytics.js');
     assert(sw.includes('./js/session-detail.js'), 'Service Worker doit mettre en cache session-detail.js');
@@ -482,6 +501,7 @@ function testVisualAndContractChecks() {
     testZoneDistribution();
     testDataEdgeCases();
     testSessionDetailLogic();
+    testPerformanceSummary();
     testVisualAndContractChecks();
 
     console.log('\n=======================================================');

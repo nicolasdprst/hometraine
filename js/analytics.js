@@ -564,6 +564,56 @@ const CycloAnalytics = (() => {
         return result;
     }
 
+    function sessionMetric(session, key) {
+        const value = Number(session && session[key]);
+        return Number.isFinite(value) ? value : null;
+    }
+
+    function effortMap(session) {
+        const source = session && session.best_efforts;
+        if (Array.isArray(source)) {
+            return source.reduce((map, item) => {
+                if (item && item.available && Number.isFinite(Number(item.duration)) && Number.isFinite(Number(item.power))) map[item.duration] = Number(item.power);
+                return map;
+            }, {});
+        }
+        return source && typeof source === 'object' ? Object.fromEntries(
+            Object.entries(source).filter(([, value]) => Number.isFinite(Number(value))).map(([key, value]) => [key, Number(value)])
+        ) : {};
+    }
+
+    /** Compare une séance aux précédentes et extrait les records personnels. */
+    function buildPerformanceSummary(current, history = []) {
+        const previous = history.filter(item => item && item.id !== current.id);
+        const all = [current, ...previous];
+        const metrics = [
+            { key: 'avg_power_watts', label: 'Puissance moyenne', unit: 'W', higher: true },
+            { key: 'avg_cadence_rpm', label: 'Cadence moyenne', unit: 'tr/min', higher: true },
+            { key: 'duration_seconds', label: 'Durée', unit: 'min', higher: true },
+            { key: 'max_power_watts', label: 'Puissance maximale', unit: 'W', higher: true }
+        ];
+        const changes = metrics.map(metric => {
+            const value = sessionMetric(current, metric.key);
+            const baseline = sessionMetric(previous[0], metric.key);
+            const delta = value !== null && baseline !== null ? value - baseline : null;
+            return { ...metric, value, baseline, delta, percent: delta !== null && baseline ? delta / baseline * 100 : null };
+        });
+        const records = changes.filter(metric => metric.value !== null).map(metric => {
+            const bestPrevious = previous.reduce((best, item) => Math.max(best, sessionMetric(item, metric.key) || 0), 0);
+            return { ...metric, isRecord: metric.value > bestPrevious && metric.value > 0, previousBest: bestPrevious };
+        }).filter(metric => metric.isRecord);
+
+        const currentEfforts = effortMap(current);
+        Object.entries(currentEfforts).forEach(([duration, power]) => {
+            const previousBest = previous.reduce((best, item) => Math.max(best, effortMap(item)[duration] || 0), 0);
+            if (power > previousBest) records.push({ label: `Meilleur effort ${formatEffortDuration(Number(duration))}`, unit: 'W', value: power, isRecord: true, previousBest });
+        });
+
+        const bestSessions = all.filter(item => sessionMetric(item, 'avg_power_watts') !== null)
+            .slice().sort((a, b) => (b.avg_power_watts || 0) - (a.avg_power_watts || 0)).slice(0, 3);
+        return { current: changes, previousSession: previous[0] || null, records, bestSessions };
+    }
+
     // ── API publique ──────────────────────────────────────────────────
 
     return {
@@ -573,6 +623,7 @@ const CycloAnalytics = (() => {
         computeVariability,
         computeZoneDistribution,
         computeBestEfforts,
+        buildPerformanceSummary,
         downsampleForChart,
         getIntegrationDt,
         computeWeightedAverage,

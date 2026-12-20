@@ -69,6 +69,18 @@ async function saveSessionToHistory() {
         sync_status: 'pending'
     };
 
+    if (window.CycloAnalytics) {
+        const analysis = window.CycloAnalytics.analyzeSession(
+            state.sessionData,
+            state.ftp || null,
+            true
+        );
+        sessionSummary.best_efforts = analysis.bestEfforts.reduce((map, effort) => {
+            if (effort.available) map[effort.duration] = effort.power;
+            return map;
+        }, {});
+    }
+
     const detailedData = {
         time: [...state.sessionData.time],
         timestamps: [...(state.sessionData.timestamps || [])],
