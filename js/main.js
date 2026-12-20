@@ -75,6 +75,7 @@ window.switchTab = function(tabId) {
         updateKioskWorkoutBanner();
         if (window.CycloUI && window.CycloUI.renderCounter) window.CycloUI.renderCounter();
     }
+    if (tabId === 'profile') renderProfileView();
     updateLiveMetrics();
 
     // Si on bascule sur l'Historique, rafraîchir
@@ -88,6 +89,41 @@ window.switchTab = function(tabId) {
         window.updateSettingsSummaryUI();
     }
 };
+
+function renderProfileView() {
+    const profile = window.profilesManager && window.profilesManager.activeProfile;
+    const sessions = window.getStoredSessions ? window.getStoredSessions().filter(item => !profile || item.profile_id === profile.id) : [];
+    const avatar = document.getElementById('profileOverviewAvatar');
+    const name = document.getElementById('profileOverviewName');
+    const ftp = document.getElementById('profileOverviewFtp');
+    if (avatar) {
+        avatar.textContent = profile && window.profilesManager ? window.profilesManager.getInitials(profile.display_name) : 'CD';
+        avatar.style.backgroundColor = profile && profile.avatar_color ? profile.avatar_color : 'var(--accent)';
+    }
+    if (name) name.textContent = profile ? profile.display_name : 'Profil requis';
+    if (ftp) ftp.textContent = profile && profile.ftp_watts ? `FTP ${profile.ftp_watts} W` : 'FTP inconnue';
+
+    const max = (key, fallback = 0) => sessions.reduce((best, item) => Math.max(best, Number(item[key]) || 0), fallback);
+    const formatMinutes = seconds => `${Math.round(seconds / 60)} min`;
+    const records = document.getElementById('profileRecords');
+    if (records) records.innerHTML = [
+        ['Puissance max', `${Math.round(max('max_power_watts'))} W`, 'record instantané'],
+        ['Puissance moyenne', `${Math.round(max('avg_power_watts'))} W`, 'meilleure séance'],
+        ['Cadence max', `${Math.round(max('max_cadence_rpm'))} tr/min`, 'record de vélocité'],
+        ['Plus longue séance', formatMinutes(max('duration_seconds')), 'durée totale']
+    ].map(([label, value, detail]) => `<div class="profile-record-card"><small>${label}</small><strong>${value}</strong><span>${detail}</span></div>`).join('');
+
+    const since = Date.now() - 30 * 86400000;
+    const recent = sessions.filter(item => Date.parse(item.started_at || 0) >= since);
+    const recentSeconds = recent.reduce((sum, item) => sum + (Number(item.duration_seconds) || 0), 0);
+    const recentEl = document.getElementById('profileRecentStats');
+    if (recentEl) recentEl.innerHTML = [
+        [recent.length, 'séances'],
+        [formatMinutes(recentSeconds), 'temps'],
+        [`${(recent.reduce((sum, item) => sum + (Number(item.distance_meters) || 0), 0) / 1000).toFixed(1)} km`, 'distance']
+    ].map(([value, label]) => `<div><strong>${value}</strong><small>${label}</small></div>`).join('');
+}
+window.renderProfileView = renderProfileView;
 
 // --- GESTION DES PARAMÈTRES / RÉGLAGES ---
 window.updateSettingsSummaryUI = function() {
@@ -416,9 +452,10 @@ function activateWaitingWorker() {
 // Appelé par stopSession après la sauvegarde locale de la séance.
 window.applyPendingServiceWorkerUpdate = function() {
     if (state.isRecording) return;
-    if (waitingWorker) {
-        activateWaitingWorker();
-    } else if (pendingControllerReload) {
+    if (pendingControllerReload) {
+        pendingControllerReload = false;
         window.location.reload();
+    } else if (waitingWorker) {
+        activateWaitingWorker();
     }
 };

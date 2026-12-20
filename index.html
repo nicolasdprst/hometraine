@@ -111,6 +111,23 @@
             </div>
         </section>
 
+        <section id="profile" class="tab-content" aria-labelledby="profileTitle">
+            <header class="page-header"><h1 id="profileTitle">Profil</h1></header>
+            <section class="profile-overview-card">
+                <div id="profileOverviewAvatar" class="profile-overview-avatar">CD</div>
+                <div class="profile-overview-copy"><strong id="profileOverviewName">Profil</strong><span id="profileOverviewFtp">FTP inconnue</span></div>
+                <button class="text-action" onclick="profilesManager.showPicker()">Changer</button>
+            </section>
+            <section class="profile-records-section">
+                <div class="section-heading"><h2>Records personnels</h2><span class="muted">Profil actif</span></div>
+                <div id="profileRecords" class="profile-records-grid"></div>
+            </section>
+            <section class="profile-records-section">
+                <div class="section-heading"><h2>Volume récent</h2><span class="muted">30 derniers jours</span></div>
+                <div id="profileRecentStats" class="profile-recent-stats"></div>
+            </section>
+        </section>
+
         <section id="workouts" class="tab-content" aria-labelledby="workoutsTitle">
             <header class="page-header"><h1 id="workoutsTitle">Séances</h1></header>
             <div id="selectedWorkoutStatus" class="selected-workout-status" aria-live="polite"></div>
@@ -341,10 +358,11 @@
     </main>
 
     <nav class="bottom-nav" aria-label="Navigation principale">
-        <button class="tab-btn active" onclick="switchTab('compteur')" aria-label="Compteur">Compteur</button>
-        <button class="tab-btn" onclick="switchTab('workouts')" aria-label="Séances">Séances</button>
-        <button class="tab-btn" onclick="switchTab('history')" aria-label="Historique">Historique</button>
-        <button class="tab-btn" onclick="switchTab('settings')" aria-label="Réglages">Réglages</button>
+        <button class="tab-btn" onclick="switchTab('profile')" aria-label="Profil"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5.5 20c.7-3.4 2.8-5.2 6.5-5.2s5.8 1.8 6.5 5.2"></path></svg><span>Profil</span></button>
+        <button class="tab-btn" onclick="switchTab('workouts')" aria-label="Séances"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M5 12h14M5 19h14"></path><circle cx="3" cy="5" r=".8"></circle><circle cx="3" cy="12" r=".8"></circle><circle cx="3" cy="19" r=".8"></circle></svg><span>Séances</span></button>
+        <button class="tab-btn" onclick="switchTab('history')" aria-label="Historique"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17"></path><path d="m7 15 3-4 3 2 5-7"></path></svg><span>Historique</span></button>
+        <button class="tab-btn" onclick="switchTab('settings')" aria-label="Réglages"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6v-2.4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L7.3 8l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V5h2.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2v2.4h-.2a1.7 1.7 0 0 0-1.5 1Z"></path></svg><span>Réglages</span></button>
+        <button class="tab-btn counter-tab active" onclick="switchTab('compteur')" aria-label="Compteur"><svg class="counter-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a7 7 0 1 1 14 0"></path><path d="M12 15l4-4M7 19h10"></path></svg></button>
     </nav>
 
     <div id="deleteSessionModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteSessionTitle" style="display:none"><div class="modal-card"><span class="modal-kicker danger-text">Suppression</span><h2 id="deleteSessionTitle">Supprimer cette séance&nbsp;?</h2><p id="deleteSessionDescription" class="muted">Cette action supprimera l’activité et ses mesures enregistrées.</p><div class="button-row"><button id="cancelDeleteSessionBtn" class="btn btn-secondary">Annuler</button><button id="confirmDeleteSessionBtn" class="btn btn-danger">Supprimer</button></div></div></div>
@@ -368,6 +386,7 @@
                 <div id="postSessionTargetLegend" class="target-legend"></div>
             </section>
             <div id="postSessionStats" class="summary-stats"></div>
+            <section id="postSessionInsights" class="summary-insights" aria-label="Analyse comparative de la séance"></section>
             <p id="postSessionNext" class="recommendation-reason"></p>
             <section class="summary-feedback-box">
                 <h2>Comment avez-vous trouvé cette séance&nbsp;?</h2>

@@ -1,5 +1,5 @@
-// Version: cyclodash-v29-sw-cache-bypass
-const CACHE_NAME = 'cyclodash-v29-sw-cache-bypass';
+// Version: cyclodash-v30-network-first
+const CACHE_NAME = 'cyclodash-v30-network-first';
 const ASSETS = [
   './index.html',
   './css/variables.css',
@@ -75,11 +75,25 @@ self.addEventListener('fetch', (e) => {
   // une future intégration Supabase).
   if (requestUrl.origin !== self.location.origin) return;
 
+  // En développement, localhost doit toujours refléter les fichiers présents
+  // sur le serveur local. Le navigateur garde le contrôle du cache HTTP.
+  if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') return;
+
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).catch(() => caches.match('./index.html')));
     return;
   }
-  // Les ressources d'une version proviennent toutes du même cache préchargé,
-  // ce qui évite de mélanger du JavaScript de versions incompatibles.
-  e.respondWith(caches.match(e.request).then((cached) => cached || fetch(e.request)));
+  // En ligne, récupérer la dernière ressource puis actualiser le cache.
+  // Hors-ligne, utiliser la dernière copie connue.
+  e.respondWith(
+    fetch(e.request)
+      .then((response) => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
+        }
+        return response;
+      })
+      .catch(() => caches.match(e.request))
+  );
 });

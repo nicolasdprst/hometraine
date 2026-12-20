@@ -302,7 +302,10 @@
 
         const graph = el('postSessionGraph');
         if (graph) {
-            graph.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Profil et courbe de puissance de la séance" style="display:block;width:100%;height:100%">${barsSvg}${lineSvg}</svg>`;
+            const cadence = root.state.sessionData.cadence || [];
+            const cadencePoints = pathPoints(cadence, W, H, 140, times, duration);
+            const cadenceLine = cadencePoints ? `<polyline points="${cadencePoints}" fill="none" stroke="#D8B365" stroke-width="1.7" stroke-linejoin="round"></polyline>` : '';
+            graph.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Profil, puissance et cadence de la séance" style="display:block;width:100%;height:100%">${barsSvg}${lineSvg}${cadenceLine}</svg><div class="summary-chart-legend"><span><i class="legend-power"></i>Puissance</span><span><i class="legend-cadence"></i>Cadence</span></div>`;
         }
 
         const breakdown = workout && workout.is_ftp_test ? { ok: 0, high: 0, low: 0 } : targetBreakdown(workout, times, values, ftp);
@@ -334,6 +337,27 @@
             ];
             stats.innerHTML = cells.map(([label, value]) => `<div><small>${escapeHtml(label)}</small><strong>${escapeHtml(value)}</strong></div>`).join('');
         }
+
+        renderPerformanceInsights(session);
+    }
+
+    function renderPerformanceInsights(session) {
+        const container = el('postSessionInsights');
+        if (!container || !root.CycloAnalytics || !root.getStoredSessions) return;
+        const history = root.getStoredSessions()
+            .filter(item => item.profile_id === session.profile_id && item.id !== session.id)
+            .sort((a, b) => Date.parse(b.started_at || 0) - Date.parse(a.started_at || 0));
+        const summary = root.CycloAnalytics.buildPerformanceSummary(session, history);
+        const formatValue = item => item.key === 'duration_seconds' ? `${Math.round(item.value / 60)} min` : `${Math.round(item.value)} ${item.unit}`;
+        const formatDelta = item => item.delta === null ? 'Pas de comparaison' : `${item.delta >= 0 ? '+' : ''}${item.key === 'duration_seconds' ? Math.round(item.delta / 60) + ' min' : Math.round(item.delta) + ' ' + item.unit} vs précédente`;
+        const changeCards = summary.current.map(item => `<div class="insight-item"><small>${escapeHtml(item.label)}</small><strong>${item.value === null ? '—' : formatValue(item)}</strong><span>${escapeHtml(formatDelta(item))}</span></div>`).join('');
+        const records = summary.records.length
+            ? `<div class="record-list">${summary.records.map(item => `<div class="record-row"><span>${escapeHtml(item.label)}</span><strong>${formatValue(item)}</strong></div>`).join('')}</div>`
+            : '<div class="insight-empty">Pas de nouveau record sur cette séance.</div>';
+        const bestSessions = summary.bestSessions.length
+            ? `<div class="best-session-list">${summary.bestSessions.map((item, index) => `<div class="best-session-row"><span>${index + 1}. ${escapeHtml(item.workout_name || 'Roule libre')}</span><strong>${Math.round(Number(item.avg_power_watts) || 0)} W</strong></div>`).join('')}</div>`
+            : '<div class="insight-empty">Pas assez de séances pour établir un classement.</div>';
+        container.innerHTML = `<div class="insight-box"><div class="insight-title">Évolution vs dernière séance</div><div class="insight-grid">${changeCards}</div></div><div class="insight-box"><div class="insight-title">Records personnels</div>${records}</div><div class="insight-box"><div class="insight-title">Meilleures séances par puissance moyenne</div>${bestSessions}</div>`;
     }
 
     function init() {
