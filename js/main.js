@@ -370,8 +370,12 @@ window.handleSupabaseLogout = async function() {
 // --- MISE À JOUR AUTOMATIQUE DU SERVICE WORKER (ZÉRO COUPURE EN SÉANCE) ---
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./service-worker.js')
+        // GitHub Pages peut conserver le script du Service Worker dans son
+        // cache HTTP. updateViaCache=none force le navigateur à vérifier sa
+        // version à chaque ouverture, sans nécessiter de hard refresh.
+        navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
             .then(reg => {
+                reg.update().catch(err => console.warn('Vérification du Service Worker impossible:', err));
                 // Détecter un worker déjà en attente
                 if (reg.waiting) {
                     showUpdateToast(reg.waiting);
