@@ -29,4 +29,7 @@ yarn-debug.log*
 node_modules/
 dist/
 build/
+
+# Supabase local state and function secrets
 supabase/.temp/
+supabase/functions/.env
