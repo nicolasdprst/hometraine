@@ -1,5 +1,5 @@
-// Version: cyclodash-v28-training-cadence
-const CACHE_NAME = 'cyclodash-v28-training-cadence';
+// Version: cyclodash-v29-sw-cache-bypass
+const CACHE_NAME = 'cyclodash-v29-sw-cache-bypass';
 const ASSETS = [
   './index.html',
   './css/variables.css',
