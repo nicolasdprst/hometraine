@@ -1,5 +1,5 @@
-// Version: cyclodash-v26-email-timeout
-const CACHE_NAME = 'cyclodash-v26-email-timeout';
+// Version: cyclodash-v27-email-modal-layer
+const CACHE_NAME = 'cyclodash-v27-email-modal-layer';
 const ASSETS = [
   './index.html',
   './css/variables.css',

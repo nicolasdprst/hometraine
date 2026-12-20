@@ -251,6 +251,11 @@ function stopSession() {
     if (window.CycloUI) window.CycloUI.renderCounter();
     
     saveSessionToHistory();
+    // La mise à jour PWA attend la fin de la séance, puis recharge l'application
+    // après avoir laissé le temps à la sauvegarde et au bilan de s'afficher.
+    if (window.applyPendingServiceWorkerUpdate) {
+        setTimeout(window.applyPendingServiceWorkerUpdate, 1500);
+    }
 }
 
 // --- TICK DE MESURE (CHAQUE SECONDE) ---

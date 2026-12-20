@@ -423,6 +423,7 @@ function testVisualAndContractChecks() {
 
     const html = source('index.html');
     const css = source('css/session-detail.css');
+    const appCss = source('css/app.css');
     const sw = source('service-worker.js');
     const historySrc = source('js/history.js');
     const profilesSrc = source('js/profiles.js');
@@ -441,9 +442,10 @@ function testVisualAndContractChecks() {
     assert(css.includes('.sa-stats-grid'), 'Grille de statistiques présente');
     assert(css.includes('.sa-zone-bar'), 'Barre de zones FTP présente');
     assert(css.includes('.sa-effort-card'), 'Cartes de meilleurs efforts présentes');
+    assert(/#emailSessionModal\s*\{[^}]*z-index:\s*16\d{2}/.test(appCss), 'La modale e-mail doit passer au-dessus de la fiche de séance');
 
     // Vérifications Service Worker
-    assert(sw.includes('cyclodash-v25-ui-redesign'), 'Service Worker doit avoir le cache de la refonte UI');
+    assert(sw.includes('cyclodash-v27-email-modal-layer'), 'Service Worker doit avoir le cache courant');
     assert(sw.includes('./css/session-detail.css'), 'Service Worker doit mettre en cache session-detail.css');
     assert(sw.includes('./js/analytics.js'), 'Service Worker doit mettre en cache analytics.js');
     assert(sw.includes('./js/session-detail.js'), 'Service Worker doit mettre en cache session-detail.js');

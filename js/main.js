@@ -1,6 +1,7 @@
 // --- INITIALISATION & LOGIQUE PRINCIPALE ---
 
 let waitingWorker = null;
+let pendingControllerReload = false;
 let appToastTimer = null;
 
 if (typeof document !== 'undefined' && document.addEventListener) {
@@ -41,26 +42,12 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (kioskStartBtn) kioskStartBtn.onclick = startSession;
     if (kioskStopBtn) kioskStopBtn.onclick = stopSession;
 
-    // 3. Bouton mise à jour Service Worker toast
-    const applyUpdateBtn = document.getElementById('applyUpdateBtn');
-    if (applyUpdateBtn) {
-        applyUpdateBtn.onclick = () => {
-            if (state.isRecording) {
-                alert("Veuillez terminer votre séance avant d'appliquer la mise à jour.");
-                return;
-            }
-            if (waitingWorker) {
-                waitingWorker.postMessage({ action: 'skipWaiting' });
-            }
-        };
-    }
-
-    // 4. Initialisation Multi-Profils & Supabase
+    // 3. Initialisation Multi-Profils & Supabase
     if (window.profilesManager) {
         await window.profilesManager.init();
     }
 
-    // 5. Initialisations interface & graphiques
+    // 4. Initialisations interface & graphiques
     loadSettings();
     renderHistory();
     initChart();
@@ -68,7 +55,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     updateWakeLockUI();
     updateSupabaseAccountUI();
 
-    // 6. Vérifier si une séance précédente a été interrompue inopinément
+    // 5. Vérifier si une séance précédente a été interrompue inopinément
     if (window.checkInterruptedSession) {
         await window.checkInterruptedSession();
     }
@@ -380,7 +367,7 @@ window.handleSupabaseLogout = async function() {
     }
 };
 
-// --- SÉCURISATION DU SERVICE WORKER (ZÉRO COUPURE EN SÉANCE) ---
+// --- MISE À JOUR AUTOMATIQUE DU SERVICE WORKER (ZÉRO COUPURE EN SÉANCE) ---
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./service-worker.js')
@@ -408,6 +395,7 @@ if ('serviceWorker' in navigator) {
                 refreshing = true;
                 window.location.reload();
             } else {
+                pendingControllerReload = true;
                 debugLog("Mise à jour en attente : séance en cours", "info");
             }
         });
@@ -416,6 +404,10 @@ if ('serviceWorker' in navigator) {
 
 function showUpdateToast(worker) {
     waitingWorker = worker;
+    if (!state.isRecording) {
+        activateWaitingWorker();
+        return;
+    }
     const toast = document.getElementById('updateToast');
     if (toast) {
         toast.style.display = 'flex';
@@ -425,3 +417,18 @@ function showUpdateToast(worker) {
         }
     }
 }
+
+function activateWaitingWorker() {
+    if (state.isRecording || !waitingWorker) return;
+    waitingWorker.postMessage({ action: 'skipWaiting' });
+}
+
+// Appelé par stopSession après la sauvegarde locale de la séance.
+window.applyPendingServiceWorkerUpdate = function() {
+    if (state.isRecording) return;
+    if (waitingWorker) {
+        activateWaitingWorker();
+    } else if (pendingControllerReload) {
+        window.location.reload();
+    }
+};
