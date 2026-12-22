@@ -129,6 +129,7 @@ function syncControlsUI() {
     const kioskChangeBtn = document.getElementById('kioskChangeBtn');
     const kioskDemoBtn = document.getElementById('kioskDemoBtn');
     const kioskStartBtn = document.getElementById('kioskStartBtn');
+    const kioskPauseBtn = document.getElementById('kioskPauseBtn');
     const kioskStopBtn = document.getElementById('kioskStopBtn');
     const devMode = localStorage.getItem('devMode') === 'true';
 
@@ -139,6 +140,12 @@ function syncControlsUI() {
     if (kioskChangeBtn) kioskChangeBtn.style.display = (isConn && !isRec && !state.isDemoMode) ? 'inline-flex' : 'none';
     if (kioskDemoBtn) kioskDemoBtn.style.display = (!isConn && !isRec && devMode) ? 'inline-flex' : 'none';
     if (kioskStartBtn) kioskStartBtn.style.display = (isConn && !isRec) ? 'flex' : 'none';
+    const sessionActions = document.getElementById('sessionActions');
+    if (sessionActions) sessionActions.classList.toggle('is-recording', isRec);
+    if (kioskPauseBtn) {
+        kioskPauseBtn.style.display = isRec ? 'flex' : 'none';
+        kioskPauseBtn.innerText = state.isPaused ? 'Reprendre' : 'Pause';
+    }
     if (kioskStopBtn) kioskStopBtn.style.display = isRec ? 'flex' : 'none';
 }
 

@@ -72,12 +72,12 @@
                     <button id="kioskConnectBtn" class="btn btn-secondary btn-sm" style="display:none">Connecter</button>
                     <button id="kioskChangeBtn" class="btn btn-secondary btn-sm" onclick="chooseBluetoothDevice()" style="display:none">Changer</button>
                     <button id="kioskDemoBtn" class="btn btn-secondary btn-sm" style="display:none">Mode démo</button>
-                    <button class="btn btn-secondary btn-sm" onclick="openBleDiagnostics()" aria-label="Ouvrir le diagnostic Bluetooth">Diagnostic</button>
+                    <button class="btn btn-secondary btn-sm kiosk-diagnostic-btn" onclick="openBleDiagnostics()" aria-label="Ouvrir le diagnostic Bluetooth"><span class="diagnostic-full-label">Diagnostic</span><span class="diagnostic-compact-label">⚙</span></button>
                     <span id="status" class="visually-hidden">Déconnecté</span>
                 </div>
                 <button id="kioskProfileBadge" class="profile-chip" onclick="profilesManager.showPicker()" aria-label="Changer de profil">
-                    <span id="kioskProfileAvatar" class="profile-avatar" style="display:none">CD</span>
-                    <span class="profile-chip-label"><strong id="kioskProfileName">Profil</strong> · <small id="kioskProfileFtp">FTP -- W</small></span>
+                    <svg class="profile-chip-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5.5 20c.7-3.4 2.8-5.2 6.5-5.2s5.8 1.8 6.5 5.2"></path></svg>
+                    <span class="profile-chip-label"><strong id="kioskProfileName">Profil</strong></span>
                 </button>
             </div>
 
@@ -99,23 +99,26 @@
                 <div class="power-stats-line">Moyenne <span id="kioskAvgWattsVal">0</span> W · Max <span id="wattsMaxVal">0</span> W</div>
             </section>
 
-            <div class="ride-stats" aria-label="Statistiques en direct">
-                <div><small>Vitesse</small><strong><span id="kioskSpeedVal" class="is-idle">0.0</span> <span>km/h</span></strong></div>
-                <div><small>Cadence</small><strong><span id="kioskCadenceVal" class="is-idle">0</span> <span>tr/min</span></strong></div>
-                <div><small>Durée</small><strong id="kioskDurationVal">00:00</strong></div>
-                <div><small>Distance</small><strong><span id="kioskDistanceVal">0.00</span> <span>km</span></strong></div>
-            </div>
-            <div id="ellipticalMachineStats" class="ride-stats machine-stats" aria-label="Mesures de la machine" style="display:none">
-                <div><small>Résistance</small><strong><span id="kioskResistanceVal">—</span></strong></div>
-                <div><small>Fréquence cardiaque</small><strong><span id="kioskHeartRateVal">—</span> <span>bpm</span></strong></div>
-                <div><small>Calories mesurées</small><strong><span id="kioskCaloriesVal">—</span> <span>kcal</span></strong></div>
+            <div id="sessionActions" class="session-actions" aria-label="Contrôles de séance">
+                <button id="kioskStartBtn" class="btn btn-primary btn-wide" style="display:none">Démarrer</button>
+                <button id="kioskPauseBtn" class="btn btn-secondary" style="display:none">Pause</button>
+                <button id="kioskStopBtn" class="btn btn-danger" style="display:none">Terminer</button>
             </div>
 
-            <div class="session-actions">
-                <button id="kioskStartBtn" class="btn btn-primary btn-wide" style="display:none">Démarrer</button>
-                <button id="kioskPauseBtn" class="btn btn-primary" style="display:none">Pause</button>
-                <button id="kioskStopBtn" class="btn btn-secondary" style="display:none">Terminer</button>
+            <div id="metricsCarousel" class="metrics-carousel" aria-label="Métriques en direct" tabindex="0">
+                <div class="metrics-page ride-stats" aria-label="Métriques principales">
+                    <div><small>Vitesse</small><strong><span id="kioskSpeedVal" class="is-idle">0.0</span> <span>km/h</span></strong></div>
+                    <div><small>Cadence</small><strong><span id="kioskCadenceVal" class="is-idle">0</span> <span>tr/min</span></strong></div>
+                    <div><small>Durée</small><strong id="kioskDurationVal">00:00</strong></div>
+                    <div><small>Distance</small><strong><span id="kioskDistanceVal">0.00</span> <span>km</span></strong></div>
+                </div>
+                <div id="ellipticalMachineStats" class="metrics-page ride-stats machine-stats" aria-label="Mesures de la machine" style="display:none">
+                    <div><small>Résistance</small><strong><span id="kioskResistanceVal">—</span></strong></div>
+                    <div><small>Fréquence cardiaque</small><strong><span id="kioskHeartRateVal">—</span> <span>bpm</span></strong></div>
+                    <div><small>Calories mesurées</small><strong><span id="kioskCaloriesVal">—</span> <span>kcal</span></strong></div>
+                </div>
             </div>
+
         </section>
 
         <section id="profile" class="tab-content" aria-labelledby="profileTitle">

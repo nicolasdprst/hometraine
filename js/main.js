@@ -24,11 +24,13 @@ window.addEventListener('DOMContentLoaded', async () => {
     const kioskConnectBtn = document.getElementById('kioskConnectBtn');
     const kioskDemoBtn = document.getElementById('kioskDemoBtn');
     const kioskStartBtn = document.getElementById('kioskStartBtn');
+    const kioskPauseBtn = document.getElementById('kioskPauseBtn');
     const kioskStopBtn = document.getElementById('kioskStopBtn');
 
     if (kioskConnectBtn) kioskConnectBtn.onclick = connectTrainer;
     if (kioskDemoBtn) kioskDemoBtn.onclick = startDemo;
     if (kioskStartBtn) kioskStartBtn.onclick = startSession;
+    if (kioskPauseBtn) kioskPauseBtn.onclick = () => state.isPaused ? resumeSession() : pauseSession();
     if (kioskStopBtn) kioskStopBtn.onclick = stopSession;
 
     // Initialisation Multi-Profils & Supabase
