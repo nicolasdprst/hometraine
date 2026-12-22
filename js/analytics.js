@@ -587,7 +587,7 @@ const CycloAnalytics = (() => {
 
     /** Compare une séance aux précédentes et extrait les records personnels. */
     function buildPerformanceSummary(current, history = []) {
-        const previous = history.filter(item => item && item.id !== current.id);
+        const previous = history.filter(item => item && item.id !== current.id && (item.activity_type || 'cycling') === (current.activity_type || 'cycling'));
         const all = [current, ...previous];
         const metrics = [
             { key: 'avg_power_watts', label: 'Puissance moyenne', unit: 'W', higher: true },

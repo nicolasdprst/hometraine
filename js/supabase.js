@@ -284,6 +284,7 @@ const supabaseClient = {
             id: sessionSummary.id,
             owner_id: user.id,
             profile_id: sessionSummary.profile_id,
+            activity_type: sessionSummary.activity_type || 'cycling',
             started_at: sessionSummary.started_at,
             ended_at: sessionSummary.ended_at,
             duration_seconds: sessionSummary.duration_seconds,

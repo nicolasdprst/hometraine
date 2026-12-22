@@ -126,6 +126,7 @@ function syncControlsUI() {
 
     // Contrôles du compteur Kiosk
     const kioskConnectBtn = document.getElementById('kioskConnectBtn');
+    const kioskChangeBtn = document.getElementById('kioskChangeBtn');
     const kioskDemoBtn = document.getElementById('kioskDemoBtn');
     const kioskStartBtn = document.getElementById('kioskStartBtn');
     const kioskStopBtn = document.getElementById('kioskStopBtn');
@@ -135,6 +136,7 @@ function syncControlsUI() {
         kioskConnectBtn.style.display = isConn ? 'none' : 'inline-flex';
         kioskConnectBtn.innerText = state.device ? 'Reconnecter' : 'Connecter';
     }
+    if (kioskChangeBtn) kioskChangeBtn.style.display = (isConn && !isRec && !state.isDemoMode) ? 'inline-flex' : 'none';
     if (kioskDemoBtn) kioskDemoBtn.style.display = (!isConn && !isRec && devMode) ? 'inline-flex' : 'none';
     if (kioskStartBtn) kioskStartBtn.style.display = (isConn && !isRec) ? 'flex' : 'none';
     if (kioskStopBtn) kioskStopBtn.style.display = isRec ? 'flex' : 'none';
@@ -146,6 +148,9 @@ function onDeviceDisconnected(event) {
     state.gattConnected = false;
     state.server = null;
     state.connectionGeneration++;
+    state.machineCounterRebasePending = true;
+    if (state.legacyKeepAliveTimer) clearInterval(state.legacyKeepAliveTimer);
+    state.legacyKeepAliveTimer = null;
     updateBleStatusUI('disconnected');
     updateLiveMetrics();
     syncControlsUI();
@@ -169,6 +174,9 @@ async function cleanupBleSubscriptions() {
     state.heartRateNotificationHandler = null;
     state.legacyCharacteristic = null;
     state.legacyNotificationHandler = null;
+    state.legacyWriteCharacteristic = null;
+    if (state.legacyKeepAliveTimer) clearInterval(state.legacyKeepAliveTimer);
+    state.legacyKeepAliveTimer = null;
     for (const [characteristic, handler] of subscriptions) {
         if (!characteristic) continue;
         try {
@@ -196,7 +204,81 @@ function markNotification(kind, generation) {
     return true;
 }
 
-async function connectTrainer() {
+function updateMachineCounter(kind, rawValue) {
+    if (!Number.isFinite(rawValue) || rawValue < 0) return null;
+    const rawKey = kind === 'distance' ? 'machineDistanceRaw' : 'machineCaloriesRaw';
+    const baselineKey = kind === 'distance' ? 'machineDistanceBaseline' : 'machineCaloriesBaseline';
+    const currentKey = kind === 'distance' ? 'currentDistanceM' : 'currentCalories';
+    const previous = state[rawKey];
+    const tolerance = kind === 'distance' ? 5 : 2;
+    if (previous !== null && rawValue + tolerance < previous) {
+        state[baselineKey] = state.isRecording ? rawValue - Math.max(0, Number(state[currentKey]) || 0) : null;
+        state.machineCounterRebasePending = false;
+    }
+    state[rawKey] = rawValue;
+    if (!state.isRecording) {
+        state[currentKey] = rawValue;
+        return rawValue;
+    }
+    if (state.isPaused) return Number(state[currentKey]) || 0;
+    if (state.machineCounterRebasePending || state[baselineKey] === null) {
+        const alreadyRecorded = kind === 'distance' ? state.totalDistanceM : state.currentCalories;
+        state[baselineKey] = rawValue - Math.max(0, Number(alreadyRecorded) || 0);
+        state.machineCounterRebasePending = false;
+    }
+    const relative = Math.max(0, rawValue - state[baselineKey]);
+    state[currentKey] = relative;
+    return relative;
+}
+
+function resetMachineCounterBaselines() {
+    state.machineDistanceBaseline = Number.isFinite(state.machineDistanceRaw) ? state.machineDistanceRaw : null;
+    state.machineCaloriesBaseline = Number.isFinite(state.machineCaloriesRaw) ? state.machineCaloriesRaw : null;
+    state.currentDistanceM = 0;
+    state.currentCalories = 0;
+    state.machineCounterRebasePending = false;
+}
+
+function rebaseMachineCounters() {
+    if (!state.isRecording) return;
+    if (Number.isFinite(state.machineDistanceRaw)) state.machineDistanceBaseline = state.machineDistanceRaw - state.totalDistanceM;
+    if (Number.isFinite(state.machineCaloriesRaw)) state.machineCaloriesBaseline = state.machineCaloriesRaw - (Number(state.currentCalories) || 0);
+    state.machineCounterRebasePending = false;
+}
+
+async function initializeLegacyDomyos() {
+    if (!state.legacyWriteCharacteristic) return;
+    try {
+        const write = frame => state.legacyWriteCharacteristic.writeValueWithoutResponse
+            ? state.legacyWriteCharacteristic.writeValueWithoutResponse(frame)
+            : state.legacyWriteCharacteristic.writeValue(frame);
+        for (const frame of CycloBleProtocols.LEGACY_INIT_FRAMES) {
+            await write(frame);
+        }
+        debugLog('Handshake Domyos legacy terminé (lecture seule, sans commande de résistance)');
+        if (state.legacyKeepAliveTimer) clearInterval(state.legacyKeepAliveTimer);
+        state.legacyKeepAliveTimer = setInterval(() => {
+            if (!state.gattConnected || !state.legacyWriteCharacteristic) return;
+            Promise.resolve(write(CycloBleProtocols.LEGACY_KEEP_ALIVE)).catch(error => debugLog(`Keep-alive Domyos : ${error.message}`, 'warn'));
+        }, 300);
+    } catch (error) {
+        debugLog(`Handshake Domyos legacy indisponible : ${error.message}`, 'warn');
+    }
+}
+
+async function chooseBluetoothDevice() {
+    if (!navigator.bluetooth) throw new Error('Web Bluetooth indisponible dans ce navigateur');
+    if (state.gattConnected && state.device && state.device.gatt && state.device.gatt.connected) {
+        try { await state.device.gatt.disconnect(); } catch (error) { debugLog(`Déconnexion avant changement : ${error.message}`, 'warn'); }
+    }
+    await cleanupBleSubscriptions();
+    state.device = null;
+    state.server = null;
+    state.gattConnected = false;
+    return connectTrainer(true);
+}
+
+async function connectTrainer(forceSelect = false) {
     if (state.isConnecting) return;
     if (state.gattConnected && state.device && state.device.gatt && state.device.gatt.connected) {
         updateBleStatusUI('connected', state.bleDeviceName);
@@ -207,6 +289,7 @@ async function connectTrainer() {
     try {
         updateBleStatusUI('connecting');
 
+        if (forceSelect) state.device = null;
         if (!state.device) {
             state.device = await navigator.bluetooth.requestDevice({
                 filters: [
@@ -248,6 +331,7 @@ async function connectTrainer() {
         state.currentCalories = null;
         state.currentHeartRate = null;
         state.bleProtocol = null;
+        state.activityType = 'cycling';
         state.bleCapabilities = {};
 
         const subscribe = async (characteristic, handler) => {
@@ -269,17 +353,19 @@ async function connectTrainer() {
                     if (data.power !== null) { state.currentWatts = data.power; markNotification('power', generation); hasSignal = true; }
                     if (data.speed !== null) { state.currentSpeed = data.speed; markNotification('speed', generation); hasSignal = true; }
                     if (data.cadence !== null) { state.currentCadence = data.cadence; markNotification('cadence', generation); hasSignal = true; }
-                    if (data.distance !== null) { state.currentDistanceM = data.distance; markNotification('distance', generation); }
+                    if (data.distance !== null) { updateMachineCounter('distance', data.distance); markNotification('distance', generation); }
                     if (data.resistance !== null) { state.currentResistance = data.resistance; markNotification('resistance', generation); }
-                    if (data.calories !== null) { state.currentCalories = data.calories; markNotification('calories', generation); }
+                    if (data.calories !== null) { updateMachineCounter('calories', data.calories); markNotification('calories', generation); }
                     if (data.heartRate !== null && data.heartRate !== 0xFF) { state.currentHeartRate = data.heartRate; markNotification('heartRate', generation); }
                     state.bleProtocol = data.protocol;
-                    state.bleCapabilities = { speed: data.speed !== null, cadence: data.cadence !== null, power: data.power !== null, resistance: data.resistance !== null, distance: data.distance !== null, calories: data.calories !== null, heartRate: data.heartRate !== null };
+                    state.bleCapabilities = Object.assign({}, state.bleCapabilities, { speed: data.speed !== null || state.bleCapabilities.speed, cadence: data.cadence !== null || state.bleCapabilities.cadence, power: data.power !== null || state.bleCapabilities.power, resistance: data.resistance !== null || state.bleCapabilities.resistance, distance: data.distance !== null || state.bleCapabilities.distance, calories: data.calories !== null || state.bleCapabilities.calories, heartRate: data.heartRate !== null || state.bleCapabilities.heartRate });
                     if (hasSignal) updateLiveMetrics();
                 } catch (error) { debugLog(`Trame FTMS ignorée : ${error.message}`, 'warn'); }
             };
             state.ftmsCharacteristic = await subscribe(dataChar, handler);
             state.ftmsNotificationHandler = handler;
+            state.bleProtocol = 'ftms-cross-trainer';
+            state.activityType = 'elliptical';
         } catch (error) { debugLog('FTMS Cross Trainer non disponible', 'info'); }
 
         // Anciennes consoles Domyos-EL : lecture passive de la notification 26 octets.
@@ -287,6 +373,7 @@ async function connectTrainer() {
             try {
                 const legacyService = await state.server.getPrimaryService('49535343-fe7d-4ae5-8fa9-9fafd205e455');
                 const legacyChar = await legacyService.getCharacteristic('49535343-1e4d-4bd9-ba61-23c647249616');
+                state.legacyWriteCharacteristic = await legacyService.getCharacteristic('49535343-8841-43f4-a8d4-ecbe34729bb3');
                 const handler = (event) => {
                     if (generation !== state.connectionGeneration || !state.gattConnected) return;
                     try {
@@ -295,8 +382,8 @@ async function connectTrainer() {
                         if (!data.valid) return;
                         state.bleProtocol = data.protocol;
                         state.currentSpeed = data.speed; state.currentCadence = data.cadence;
-                        state.currentDistanceM = data.distance * 1000; state.currentResistance = data.resistance;
-                        state.currentCalories = data.calories; state.currentHeartRate = (data.heartRate > 0 && data.heartRate !== 0xFF) ? data.heartRate : null;
+                        updateMachineCounter('distance', data.distance * 1000); updateMachineCounter('calories', data.calories);
+                        state.currentResistance = data.resistance; state.currentHeartRate = (data.heartRate > 0 && data.heartRate !== 0xFF) ? data.heartRate : null;
                         ['speed', 'cadence', 'distance', 'resistance', 'calories', 'heartRate'].forEach(kind => markNotification(kind, generation));
                         state.bleCapabilities = { speed: true, cadence: true, power: false, resistance: true, distance: true, calories: true, heartRate: data.heartRate > 0 && data.heartRate !== 0xFF };
                         updateLiveMetrics();
@@ -304,10 +391,17 @@ async function connectTrainer() {
                 };
                 state.legacyCharacteristic = await subscribe(legacyChar, handler);
                 state.legacyNotificationHandler = handler;
+                state.bleProtocol = 'domyos-legacy';
+                state.activityType = 'elliptical';
+                initializeLegacyDomyos();
             } catch (error) { debugLog('Protocole Domyos legacy non disponible', 'info'); }
         }
 
-        // 1. Service Puissance (0x1818 / 0x2a63)
+        // 1. Services vélo : ignorés si FTMS/Domyos est actif pour éviter les conflits de sources.
+        if (state.ftmsCharacteristic || state.legacyCharacteristic) {
+            state.bleCapabilities.power = state.bleCapabilities.power || false;
+        } else {
+        state.activityType = 'cycling';
         try {
             const powerService = await state.server.getPrimaryService(0x1818);
             const powerChar = await powerService.getCharacteristic(0x2a63);
@@ -389,6 +483,7 @@ async function connectTrainer() {
             state.speedCharacteristic = speedChar;
             state.speedNotificationHandler = speedHandler;
         } catch(e) { debugLog("Vitesse non dispo", "warn"); }
+        }
 
         // Fréquence cardiaque standard séparée, si la machine ou une ceinture la publie.
         try {
@@ -485,6 +580,9 @@ function startDemo() {
 // Exposer globalement
 window.debugLog = debugLog;
 window.connectTrainer = connectTrainer;
+window.chooseBluetoothDevice = chooseBluetoothDevice;
+window.resetMachineCounterBaselines = resetMachineCounterBaselines;
+window.rebaseMachineCounters = rebaseMachineCounters;
 window.startDemo = startDemo;
 window.updateBleStatusUI = updateBleStatusUI;
 window.updateLiveMetrics = updateLiveMetrics;

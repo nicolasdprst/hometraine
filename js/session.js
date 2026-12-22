@@ -118,6 +118,7 @@ function startSession() {
     state.maxSpeed = 0;
     state.currentWorkoutStepIndex = 0; 
     state.workoutStepTimeElapsed = 0;
+    if (window.resetMachineCounterBaselines) window.resetMachineCounterBaselines();
     
     state.sessionData = { time: [], timestamps: [], watts: [], speed: [], cadence: [], distance: [], resistance: [], calories: [], heartRate: [] };
     state.sessionStartMonotonic = monotonicNow();
@@ -192,6 +193,24 @@ function stopSession() {
     if (window.applyPendingServiceWorkerUpdate) {
         setTimeout(window.applyPendingServiceWorkerUpdate, 1500);
     }
+}
+
+function pauseSession() {
+    if (!state.isRecording || state.isPaused) return;
+    state.isPaused = true;
+    state.sessionStatus = 'paused';
+    state.pauseStartedMonotonic = monotonicNow();
+    if (window.rebaseMachineCounters) window.rebaseMachineCounters();
+}
+
+function resumeSession() {
+    if (!state.isRecording || !state.isPaused) return;
+    if (window.rebaseMachineCounters) window.rebaseMachineCounters();
+    state.isPaused = false;
+    state.sessionStatus = 'recording';
+    state.pauseStartedMonotonic = null;
+    state.lastTickMonotonic = monotonicNow();
+    state.lastTickWallTime = Date.now();
 }
 
 // --- TICK DE MESURE (CHAQUE SECONDE) ---
@@ -438,6 +457,8 @@ function updateKioskWorkoutBanner() {
 window.sessionTickInterval = sessionTickInterval;
 window.startSession = startSession;
 window.stopSession = stopSession;
+window.pauseSession = pauseSession;
+window.resumeSession = resumeSession;
 window.tick = tick;
 window.requestWakeLock = requestWakeLock;
 window.releaseWakeLock = releaseWakeLock;

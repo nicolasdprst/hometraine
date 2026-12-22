@@ -47,6 +47,7 @@ async function saveSessionToHistory() {
 
     const sessionSummary = {
         id: sessionId,
+        activity_type: state.activityType || 'cycling',
         profile_id: profileId,
         started_at: state.startTime ? state.startTime.toISOString() : new Date().toISOString(),
         ended_at: state.stopTime ? state.stopTime.toISOString() : new Date().toISOString(),
@@ -448,7 +449,7 @@ async function renderHistory() {
         content.className = 'history-item-content';
         const title = document.createElement('div');
         title.className = 'history-item-title';
-        title.textContent = s.workout_name || 'Roule libre';
+        title.textContent = `${s.activity_type === 'elliptical' ? 'Elliptique' : 'Vélo'} · ${s.workout_name || 'Roule libre'}`;
         const subtitle = document.createElement('div');
         subtitle.className = 'history-item-subtitle';
         const machineInfo = s.avg_heart_rate_bpm ? ` · ${Math.round(s.avg_heart_rate_bpm)} bpm` : (s.avg_resistance_level !== null && s.avg_resistance_level !== undefined ? ` · Rés. ${s.avg_resistance_level}` : '');
@@ -477,6 +478,7 @@ function showSessionDetails(session) {
     if (!modal || !content || !closeButton) return;
     content.textContent = '';
     const values = [
+        ['Activité', session.activity_type === 'elliptical' ? 'Elliptique' : 'Vélo'],
         ['Entraînement', session.workout_name || 'Roule Libre'],
         ['Date', new Date(session.started_at || session.date).toLocaleString('fr-FR')],
         ['Durée', formatTime(session.duration_seconds || session.duration || 0)],
@@ -521,6 +523,8 @@ function renderPersonalStats(sessions) {
     const now = Date.now();
     const thirtyDaysAgo = now - (30 * 24 * 3600 * 1000);
     let count30d = 0;
+    let cyclingCount = 0;
+    let ellipticalCount = 0;
 
     sessions.forEach(s => {
         const dur = s.duration_seconds || s.duration || 0;
@@ -530,6 +534,8 @@ function renderPersonalStats(sessions) {
 
         totalSec += dur;
         totalDistM += dist;
+        if ((s.activity_type || 'cycling') === 'elliptical') ellipticalCount++;
+        else cyclingCount++;
         if (w > 0 && dur > 0) {
             weightedWattsSum += (w * dur);
             validDurationForWatts += dur;
@@ -551,6 +557,10 @@ function renderPersonalStats(sessions) {
     document.getElementById('statTotalDist').innerText = `${distKm} km`;
     document.getElementById('statAvgWatts').innerText = `${avgWattsWeighted} W`;
     document.getElementById('stat30Days').innerText = count30d;
+    const cyclingEl = document.getElementById('statCyclingSessions');
+    const ellipticalEl = document.getElementById('statEllipticalSessions');
+    if (cyclingEl) cyclingEl.innerText = cyclingCount;
+    if (ellipticalEl) ellipticalEl.innerText = ellipticalCount;
 }
 
 // Téléchargement d'un fichier TCX par identifiant de session
@@ -630,15 +640,18 @@ function buildTCX(session, detailedData) {
     const totalSeconds = session.duration_seconds || session.duration || len;
     const totalDistM = session.distance_meters || session.distance || currentDist;
 
+    const sport = session.activity_type === 'elliptical' ? 'Other' : 'Biking';
+    const notes = session.activity_type === 'elliptical' ? '<Notes>Elliptique</Notes>' : '';
     return `<?xml version="1.0" encoding="UTF-8"?>
 <TrainingCenterDatabase xsi:schemaLocation="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2 http://www.garmin.com/xmlschemas/TrainingCenterDatabasev2.xsd" xmlns:ns5="http://www.garmin.com/xmlschemas/Routing/v1" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2" xmlns:ns2="http://www.garmin.com/xmlschemas/UserProfile/v2" xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ns4="http://www.garmin.com/xmlschemas/ProfileExtension/v1">
   <Activities>
-    <Activity Sport="Biking">
+    <Activity Sport="${sport}">
       <Id>${dateIso}</Id>
       <Lap StartTime="${dateIso}">
         <TotalTimeSeconds>${totalSeconds}</TotalTimeSeconds>
         <DistanceMeters>${totalDistM.toFixed(2)}</DistanceMeters>
         <Calories>${session.energy_kcal || 0}</Calories>
+        ${notes}
         <Intensity>Active</Intensity>
         <TriggerMethod>Manual</TriggerMethod>
         <Track>

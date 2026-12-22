@@ -463,7 +463,7 @@ function testVisualAndContractChecks() {
     assert(/#emailSessionModal\s*\{[^}]*z-index:\s*16\d{2}/.test(appCss), 'La modale e-mail doit passer au-dessus de la fiche de séance');
 
     // Vérifications Service Worker
-    assert(sw.includes('cyclodash-v32-ftms-elliptic'), 'Service Worker doit avoir le cache courant');
+    assert(sw.includes('cyclodash-v33-pr15-hotfix'), 'Service Worker doit avoir le cache courant');
     assert(sw.includes('fetch(freshRequest(e.request))'), 'Service Worker doit privilégier la ressource réseau en ligne');
     assert(sw.includes('./css/session-detail.css'), 'Service Worker doit mettre en cache session-detail.css');
     assert(sw.includes('./js/analytics.js'), 'Service Worker doit mettre en cache analytics.js');

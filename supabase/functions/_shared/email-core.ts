@@ -62,15 +62,18 @@ export function buildTcx(session: Record<string, any>, detailed: Record<string, 
   }
   const totalSeconds = Number(session.duration_seconds) || detailed.time.length;
   const totalDistance = Number(session.distance_meters) || currentDistance;
+  const sport = session.activity_type === 'elliptical' ? 'Other' : 'Biking';
+  const notes = session.activity_type === 'elliptical' ? '<Notes>Elliptique</Notes>' : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <TrainingCenterDatabase xsi:schemaLocation="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2 http://www.garmin.com/xmlschemas/TrainingCenterDatabasev2.xsd" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2" xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <Activities>
-    <Activity Sport="Biking">
+    <Activity Sport="${sport}">
       <Id>${startIso}</Id>
       <Lap StartTime="${startIso}">
         <TotalTimeSeconds>${totalSeconds}</TotalTimeSeconds>
         <DistanceMeters>${totalDistance.toFixed(2)}</DistanceMeters>
         <Calories>${Number(session.energy_kcal) || 0}</Calories>
+        ${notes}
         <Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod>
         <Track>${points}
         </Track>

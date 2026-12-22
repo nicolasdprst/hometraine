@@ -5,13 +5,14 @@
     const EASY = new Set(['very_easy', 'easy']);
 
     function summarize(profile, sessions, now = Date.now()) {
-        const own = (sessions || []).filter(s => !profile || !profile.id || s.profile_id === profile.id);
+        const own = (sessions || []).filter(s => (!profile || !profile.id || s.profile_id === profile.id) && (s.activity_type || 'cycling') === 'cycling');
         const recent = own.filter(s => now - new Date(s.started_at || s.date || 0).getTime() <= 28 * DAY);
         const last7 = recent.filter(s => now - new Date(s.started_at || s.date || 0).getTime() <= 7 * DAY);
         const feelings = recent.map(s => s.feedback_rating).filter(Boolean);
         return {
             session_count_28d: recent.length,
             session_count_7d: last7.length,
+            elliptical_session_count_28d: (sessions || []).filter(s => (!profile || !profile.id || s.profile_id === profile.id) && s.activity_type === 'elliptical' && new Date(s.started_at).getTime() >= now - 28 * 86400000).length,
             minutes_28d: Math.round(recent.reduce((n, s) => n + Number(s.active_duration_seconds || s.duration_seconds || 0), 0) / 60),
             difficult_count: feelings.filter(v => DIFFICULT.has(v)).length,
             easy_count: feelings.filter(v => EASY.has(v)).length,

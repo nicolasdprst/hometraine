@@ -140,7 +140,7 @@ function testVisualContract() {
     assert(html.includes('deleteSessionModal'));
     assert(css.includes('min-height: 44px'));
     assert(css.includes('.bottom-nav'));
-    assert(source('service-worker.js').includes('cyclodash-v32-ftms-elliptic'));
+    assert(source('service-worker.js').includes('cyclodash-v33-pr15-hotfix'));
 }
 
 (async () => {

@@ -34,5 +34,7 @@ legacy[14] = 7; legacy[18] = 145; legacy[21] = 3;
 const old = protocols.decodeLegacyDomyosElliptical(payload(legacy));
 assert.deepStrictEqual(old, { protocol: 'domyos-legacy', valid: true, speed: 10, cadence: 72, calories: 300, distance: 2.5, resistance: 7, heartRate: 145, inclination: 3, rawLength: 26 });
 assert.strictEqual(protocols.decodeLegacyDomyosElliptical(payload([1, 2])).valid, false);
+assert(protocols.LEGACY_INIT_FRAMES.length >= 10, 'le handshake legacy doit couvrir la séquence QDomyos');
+assert.deepStrictEqual(Array.from(protocols.LEGACY_KEEP_ALIVE), [0xF0, 0xAC, 0x9C]);
 
 console.log('test_elliptic_ble: ok');

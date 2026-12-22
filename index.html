@@ -70,6 +70,7 @@
                     <span id="kioskBleDot" class="kiosk-ble-dot"></span>
                     <span id="kioskBleText">Déconnecté</span>
                     <button id="kioskConnectBtn" class="btn btn-secondary btn-sm" style="display:none">Connecter</button>
+                    <button id="kioskChangeBtn" class="btn btn-secondary btn-sm" onclick="chooseBluetoothDevice()" style="display:none">Changer</button>
                     <button id="kioskDemoBtn" class="btn btn-secondary btn-sm" style="display:none">Mode démo</button>
                     <button class="btn btn-secondary btn-sm" onclick="openBleDiagnostics()" aria-label="Ouvrir le diagnostic Bluetooth">Diagnostic</button>
                     <span id="status" class="visually-hidden">Déconnecté</span>
@@ -181,6 +182,8 @@
                 <div><strong id="statTotalDist">0 km</strong><small>Distance</small></div>
                 <div class="summary-secondary"><strong id="statAvgWatts">0 W</strong><small>Moyenne</small></div>
                 <div><strong id="stat30Days">0</strong><small>30 jours</small></div>
+                <div><strong id="statCyclingSessions">0</strong><small>Vélo</small></div>
+                <div><strong id="statEllipticalSessions">0</strong><small>Elliptique</small></div>
             </div>
             <div id="historyList" class="history-list"><div class="empty-state">Aucune activité enregistrée.</div></div>
         </section>

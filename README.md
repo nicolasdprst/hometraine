@@ -153,7 +153,7 @@ Le code est organisé sans framework pour garantir une transparence totale, une 
 ├── supabase/                   # Backend PostgreSQL & Edge Functions
 │   ├── README.md               # Guide d'installation et de configuration Supabase
 │   ├── config.toml             # Configuration du projet local Supabase
-│   ├── migrations/             # Migrations SQL versionnées (001 à 008)
+│   ├── migrations/             # Migrations SQL versionnées (001 à 009)
 │   └── functions/              # Edge Functions Deno (e-mail et conseil Gemini)
 │
 ├── google-apps-script/         # Passerelle d'envoi e-mail gratuite par Gmail

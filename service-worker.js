@@ -1,5 +1,5 @@
-// Version: cyclodash-v32-ftms-elliptic
-const CACHE_NAME = 'cyclodash-v32-ftms-elliptic';
+// Version: cyclodash-v33-pr15-hotfix
+const CACHE_NAME = 'cyclodash-v33-pr15-hotfix';
 const ASSETS = [
   './index.html',
   './css/variables.css',

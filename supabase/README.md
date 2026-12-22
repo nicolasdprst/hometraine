@@ -25,7 +25,8 @@ Pour appliquer la migration sur le projet Supabase :
 8. Exécutez `supabase/migrations/20261026_006_intelligent_training.sql`. Elle rend la FTP facultative, conserve les anciennes valeurs comme non vérifiées et ajoute préférences, historique FTP et ressenti sans supprimer de séance.
 9. Exécutez `supabase/migrations/20261220_007_cadence_metrics.sql` pour ajouter les moyennes et maxima de cadence aux résumés de séances. Cette migration est rétrocompatible avec les séances existantes.
 10. Exécutez `supabase/migrations/20261222_008_elliptical_metrics.sql` pour les mesures optionnelles FTMS/Domyos (résistance, fréquence cardiaque et origine des calories). Les anciennes séances restent valides, ces colonnes acceptant `NULL`.
-11. Dans **Authentication > Providers > Email**, activez l'authentification par e-mail. CycloDash prend en charge aussi bien la confirmation par e-mail activée que désactivée.
+11. Exécutez `supabase/migrations/20261222_009_activity_types.sql` pour distinguer les séances vélo et elliptique. La valeur par défaut conserve les anciennes séances en vélo.
+12. Dans **Authentication > Providers > Email**, activez l'authentification par e-mail. CycloDash prend en charge aussi bien la confirmation par e-mail activée que désactivée.
 
 La clé présente dans `js/supabase.js` est une clé publique/publishable. N'ajoutez jamais de clé `service_role` au dépôt ou au navigateur.
 

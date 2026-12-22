@@ -69,6 +69,16 @@
         if (flags & (1 << 13)) { need(2, 'temps écoulé'); result.elapsedTime = readU16(); }
         if (flags & (1 << 14)) { need(2, 'temps restant'); result.remainingTime = readU16(); }
         result.bytesConsumed = offset;
+        const invalid = (field, condition) => { if (result[field] !== null && condition(result[field])) throw new RangeError(`Mesure FTMS invalide (${field})`); };
+        invalid('speed', value => value < 0 || value > 60);
+        invalid('averageSpeed', value => value < 0 || value > 60);
+        invalid('cadence', value => value < 0 || value > 300);
+        invalid('averageCadence', value => value < 0 || value > 300);
+        invalid('resistance', value => value < -100 || value > 100);
+        invalid('power', value => value < -2000 || value > 5000);
+        invalid('averagePower', value => value < -2000 || value > 5000);
+        invalid('heartRate', value => value !== 0xFF && (value < 0 || value > 250));
+        invalid('calories', value => value < 0 || value > 65535);
         return result;
     }
 
@@ -84,7 +94,7 @@
         const view = viewOf(value);
         if (view.byteLength !== 26) return { protocol: 'domyos-legacy', valid: false, rawLength: view.byteLength };
         // Cartographie observée dans QDomyos-Zwift/dom yoselliptical.cpp.
-        return {
+        const result = {
             protocol: 'domyos-legacy', valid: true,
             speed: view.getUint16(6, false) / 10,
             cadence: view.getUint8(9),
@@ -95,7 +105,22 @@
             inclination: view.getInt8(21),
             rawLength: view.byteLength
         };
+        if (result.speed < 0 || result.speed > 60 || result.cadence > 300 || result.heartRate > 250 && result.heartRate !== 0xFF) {
+            return { protocol: 'domyos-legacy', valid: false, rawLength: view.byteLength, reason: 'valeur hors plage' };
+        }
+        return result;
     }
 
-    return { UUID, decodeFtmsCrossTrainerData, decodeHeartRate, decodeLegacyDomyosElliptical };
+    const LEGACY_INIT_FRAMES = [
+        [0xF0, 0xC8, 0x01, 0xB9], [0xF0, 0xC9, 0xB9], [0xF0, 0xA3, 0x93],
+        [0xF0, 0xA4, 0x94], [0xF0, 0xA5, 0x95], [0xF0, 0xAB, 0x9B],
+        [0xF0, 0xC4, 0x03, 0xB7],
+        [0xF0, 0xAD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01, 0xFF],
+        [0xFF, 0xFF, 0x8B], [0xF0, 0xCB, 0x02, 0x00, 0x08, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01, 0x00],
+        [0x00, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xB6],
+        [0xF0, 0xAD, 0xFF, 0xFF, 0x00, 0x05, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x01, 0xFF]
+    ].map(frame => Uint8Array.from(frame));
+    const LEGACY_KEEP_ALIVE = Uint8Array.from([0xF0, 0xAC, 0x9C]);
+
+    return { UUID, decodeFtmsCrossTrainerData, decodeHeartRate, decodeLegacyDomyosElliptical, LEGACY_INIT_FRAMES, LEGACY_KEEP_ALIVE };
 });
