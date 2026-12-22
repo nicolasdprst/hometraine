@@ -168,6 +168,7 @@ async function cleanupBleSubscriptions() {
         [state.powerCharacteristic, state.powerNotificationHandler],
         [state.speedCharacteristic, state.speedNotificationHandler],
         [state.ftmsCharacteristic, state.ftmsNotificationHandler],
+        [state.ftmsControlPoint, state.ftmsControlPointHandler],
         [state.heartRateCharacteristic, state.heartRateNotificationHandler],
         [state.legacyCharacteristic, state.legacyNotificationHandler]
     ];
@@ -177,6 +178,10 @@ async function cleanupBleSubscriptions() {
     state.speedNotificationHandler = null;
     state.ftmsCharacteristic = null;
     state.ftmsNotificationHandler = null;
+    state.ftmsControlPoint = null;
+    state.ftmsControlPointHandler = null;
+    state.ftmsControlGranted = false;
+    state.lastRequestedResistance = null;
     state.heartRateCharacteristic = null;
     state.heartRateNotificationHandler = null;
     state.legacyCharacteristic = null;
@@ -340,6 +345,8 @@ async function connectTrainer(forceSelect = false) {
         state.bleProtocol = null;
         state.activityType = 'cycling';
         state.bleCapabilities = {};
+        state.ftmsControlGranted = false;
+        state.lastRequestedResistance = null;
 
         const subscribe = async (characteristic, handler) => {
             await characteristic.startNotifications();
@@ -373,6 +380,30 @@ async function connectTrainer(forceSelect = false) {
             state.ftmsNotificationHandler = handler;
             state.bleProtocol = 'ftms-cross-trainer';
             state.activityType = 'elliptical';
+            if (!state.trainingActivityManual) state.trainingActivityType = 'elliptical';
+            try {
+                const controlPoint = await ftms.getCharacteristic(CycloBleProtocols.UUID.FITNESS_MACHINE_CONTROL_POINT);
+                const controlHandler = event => {
+                    const value = event.target.value;
+                    if (value && value.byteLength >= 3 && value.getUint8(0) === 0x80) {
+                        const result = value.getUint8(2);
+                        state.ftmsControlGranted = result === 0x01;
+                        state.bleCapabilities.resistanceControl = state.ftmsControlGranted;
+                        debugLog(`Réponse contrôle FTMS : ${result.toString(16)}`);
+                    }
+                };
+                state.ftmsControlPoint = await subscribe(controlPoint, controlHandler);
+                state.ftmsControlPointHandler = controlHandler;
+                try {
+                    await controlPoint.writeValueWithResponse(CycloBleProtocols.encodeFtmsRequestControl());
+                    state.ftmsControlGranted = true;
+                    state.bleCapabilities.resistanceControl = true;
+                } catch (controlError) {
+                    debugLog(`Contrôle résistance FTMS refusé : ${controlError.message}`, 'info');
+                }
+            } catch (controlError) {
+                debugLog('Point de contrôle résistance FTMS non disponible (lecture seule)', 'info');
+            }
         } catch (error) { debugLog('FTMS Cross Trainer non disponible', 'info'); }
 
         // Anciennes consoles Domyos-EL : lecture passive de la notification 26 octets.
@@ -400,6 +431,7 @@ async function connectTrainer(forceSelect = false) {
                 state.legacyNotificationHandler = handler;
                 state.bleProtocol = 'domyos-legacy';
                 state.activityType = 'elliptical';
+                if (!state.trainingActivityManual) state.trainingActivityType = 'elliptical';
                 initializeLegacyDomyos();
             } catch (error) { debugLog('Protocole Domyos legacy non disponible', 'info'); }
         }
@@ -409,6 +441,7 @@ async function connectTrainer(forceSelect = false) {
             state.bleCapabilities.power = state.bleCapabilities.power || false;
         } else {
         state.activityType = 'cycling';
+        if (!state.trainingActivityManual) state.trainingActivityType = 'cycling';
         try {
             const powerService = await state.server.getPrimaryService(0x1818);
             const powerChar = await powerService.getCharacteristic(0x2a63);
@@ -491,6 +524,7 @@ async function connectTrainer(forceSelect = false) {
             state.speedNotificationHandler = speedHandler;
         } catch(e) { debugLog("Vitesse non dispo", "warn"); }
         }
+        if (window.CycloTrainingUI) window.CycloTrainingUI.renderWorkouts();
 
         // Fréquence cardiaque standard séparée, si la machine ou une ceinture la publie.
         try {
@@ -522,6 +556,26 @@ async function connectTrainer(forceSelect = false) {
         state.isConnecting = false;
     }
 }
+
+async function applyWorkoutResistanceTarget(step) {
+    if (!step || step.resistance_target == null || !state.autoResistanceEnabled) return false;
+    if (state.activityType !== 'elliptical' || state.bleProtocol !== 'ftms-cross-trainer' || !state.ftmsControlPoint || !state.ftmsControlGranted || !state.gattConnected) return false;
+    const target = Math.max(-100, Math.min(100, Number(step.resistance_target)));
+    if (!Number.isFinite(target) || state.lastRequestedResistance === target) return false;
+    try {
+        const command = CycloBleProtocols.encodeFtmsSetTargetResistance(target);
+        if (state.ftmsControlPoint.writeValueWithResponse) await state.ftmsControlPoint.writeValueWithResponse(command);
+        else await state.ftmsControlPoint.writeValue(command);
+        state.lastRequestedResistance = target;
+        debugLog(`Résistance FTMS réglée automatiquement : ${target}`);
+        return true;
+    } catch (error) {
+        state.bleCapabilities.resistanceControl = false;
+        debugLog(`Réglage résistance FTMS impossible : ${error.message}`, 'warn');
+        return false;
+    }
+}
+window.applyWorkoutResistanceTarget = applyWorkoutResistanceTarget;
 
 function startDemo() {
     if (state.isDemoMode) return;

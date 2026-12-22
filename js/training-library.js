@@ -22,7 +22,14 @@
         id, name, category, objective, difficulty, description, steps,
         duration_seconds: steps.reduce((sum, item) => sum + item.duration, 0),
         requires_ftp: extra.requires_ftp !== false,
-        is_ftp_test: !!extra.is_ftp_test
+        is_ftp_test: !!extra.is_ftp_test,
+        activity_type: extra.activity_type || 'cycling',
+        auto_resistance: !!extra.auto_resistance
+    });
+    const ellipticalStep = (minutes, desc, resistanceTarget, cadenceTarget, cadenceMin, cadenceMax) => ({
+        ...step('ELL', minutes, desc, 0.50),
+        resistance_target: resistanceTarget,
+        ...(cadenceTarget ? { cadence_target: cadenceTarget, cadence_min: cadenceMin || cadenceTarget - 5, cadence_max: cadenceMax || cadenceTarget + 5 } : {})
     });
 
     const list = [
@@ -64,7 +71,14 @@
         workout('vo2-6x2', 'VO2max 6 × 2 minutes', 'VO2max', 'Développer la puissance aérobie sur des efforts courts', 5, 'Six efforts intenses mais réguliers : gardez une cadence vive et une technique propre.', [step('Z2', 12, 'Échauffement'), ...repeat(6, [step('Z5', 2, 'VO2max', 1.15), step('Z1', 3, 'Récupération')]), step('Z1', 8, 'Retour au calme')]),
         workout('forty-twenty', 'Intervalles 40/20', 'VO2max', 'Répéter des efforts courts à haute intensité', 5, 'Une séance dynamique avec 40 secondes d’effort et 20 secondes de récupération.', [step('Z2', 10, 'Échauffement'), ...repeat(12, [step('Z5', 0.667, 'Effort intense', 1.15), step('Z1', 0.333, 'Récupération')]), step('Z1', 10, 'Retour au calme')]),
         workout('sprint-neuro-30', 'Sprints neuromusculaires', 'Vélocité', 'Améliorer la coordination et la vivacité', 3, 'Des sprints très courts, réalisés uniquement si la position et le vélo sont parfaitement maîtrisés.', [step('Z1', 10, 'Échauffement'), ...repeat(8, [cadenceStep('Z2', 0.167, 'Sprint 10 secondes', 0.70, 120, 110, 140), step('Z1', 2.833, 'Récupération complète')]), step('Z1', 8, 'Retour au calme')], { cadence_focus: true, requires_ftp: false }),
-        workout('recovery-cadence-25', 'Récupération & pédalage rond', 'Récupération', 'Récupérer activement en gardant un geste fluide', 1, 'Une séance très facile avec une cadence libre, légère et sans tension.', [cadenceStep('Z1', 5, 'Mise en route', 0.45, 80, 75, 90), cadenceStep('Z1', 15, 'Pédalage rond', 0.50, 90, 80, 100), step('Z1', 5, 'Retour au calme', 0.45)], { cadence_focus: true, requires_ftp: false })
+        workout('recovery-cadence-25', 'Récupération & pédalage rond', 'Récupération', 'Récupérer activement en gardant un geste fluide', 1, 'Une séance très facile avec une cadence libre, légère et sans tension.', [cadenceStep('Z1', 5, 'Mise en route', 0.45, 80, 75, 90), cadenceStep('Z1', 15, 'Pédalage rond', 0.50, 90, 80, 100), step('Z1', 5, 'Retour au calme', 0.45)], { cadence_focus: true, requires_ftp: false }),
+
+        // Séances dédiées à l'elliptique : la résistance est un niveau FTMS réel,
+        // elle n'est jamais convertie en watts ni envoyée aux anciennes consoles.
+        workout('elliptical-endurance-25', 'Elliptique · Endurance fluide', 'Endurance', 'Construire une base aérobie régulière', 2, 'Une séance continue avec une résistance modérée et une cadence confortable.', [ellipticalStep(5, 'Mise en route', 2, 50, 45, 55), ellipticalStep(15, 'Endurance fluide', 4, 60, 55, 65), ellipticalStep(5, 'Retour au calme', 1, 45, 40, 50)], { activity_type: 'elliptical', auto_resistance: true, requires_ftp: false }),
+        workout('elliptical-hills-30', 'Elliptique · Parcours vallonné', 'Force / Musculaire', 'Renforcer la poussée et la tenue de l’effort', 3, 'Des paliers de résistance progressifs, sans chercher le sprint.', [ellipticalStep(6, 'Échauffement', 2, 50, 45, 55), ellipticalStep(6, 'Côte douce', 5, 58, 53, 63), ellipticalStep(5, 'Côte soutenue', 7, 62, 57, 67), ellipticalStep(6, 'Récupération active', 3, 55, 50, 60), ellipticalStep(7, 'Retour au calme', 1, 45, 40, 50)], { activity_type: 'elliptical', auto_resistance: true, requires_ftp: false }),
+        workout('elliptical-intervals-25', 'Elliptique · Intervalles 6 × 1 min', 'VO2max', 'Alterner des efforts courts et des récupérations maîtrisées', 4, 'Six efforts dynamiques à résistance contrôlée, séparés par une récupération complète.', [ellipticalStep(5, 'Échauffement', 2, 50, 45, 55), ...repeat(6, [ellipticalStep(1, 'Effort dynamique', 7, 70, 65, 75), ellipticalStep(2, 'Récupération', 3, 52, 47, 57)]), ellipticalStep(2, 'Retour au calme', 1, 45, 40, 50)], { activity_type: 'elliptical', auto_resistance: true, requires_ftp: false }),
+        workout('elliptical-recovery-20', 'Elliptique · Récupération douce', 'Récupération', 'Bouger sans fatigue supplémentaire', 1, 'Une séance courte à faible résistance, idéale après une séance exigeante.', [ellipticalStep(5, 'Mise en route', 1, 45, 40, 50), ellipticalStep(10, 'Récupération douce', 2, 50, 45, 55), ellipticalStep(5, 'Retour au calme', 1, 40, 35, 45)], { activity_type: 'elliptical', auto_resistance: true, requires_ftp: false })
     ];
 
     const byId = Object.freeze(list.reduce((map, item) => { map[item.id] = item; return map; }, {}));

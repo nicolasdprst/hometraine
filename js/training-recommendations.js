@@ -21,7 +21,7 @@
         };
     }
 
-    function recommend(profile, sessions, library, limit = 3, now = Date.now()) {
+    function recommend(profile, sessions, library, limit = 3, now = Date.now(), activityType = 'cycling') {
         const lib = library && library.list ? library.list : [];
         const stats = summarize(profile, sessions, now);
         const goal = profile && profile.training_goal || 'general_progress';
@@ -38,7 +38,7 @@
 
         const scored = lib.filter(w => {
             const minutes = w.duration_seconds / 60;
-            return minutes <= maxMinutes + 15 && (!unknownFtp || !w.requires_ftp || w.is_ftp_test);
+            return (w.activity_type || 'cycling') === activityType && minutes <= maxMinutes + 15 && (!unknownFtp || !w.requires_ftp || w.is_ftp_test);
         }).map(w => {
             let score = goalCategories.includes(w.category) ? 40 : 5;
             const minutes = w.duration_seconds / 60;

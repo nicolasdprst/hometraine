@@ -47,7 +47,7 @@ async function saveSessionToHistory() {
 
     const sessionSummary = {
         id: sessionId,
-        activity_type: state.activityType || 'cycling',
+        activity_type: (state.activeWorkout && state.activeWorkout.activity_type) || state.activityType || 'cycling',
         profile_id: profileId,
         started_at: state.startTime ? state.startTime.toISOString() : new Date().toISOString(),
         ended_at: state.stopTime ? state.stopTime.toISOString() : new Date().toISOString(),

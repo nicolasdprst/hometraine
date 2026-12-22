@@ -113,10 +113,11 @@
         const minutes = Math.round(w.duration_seconds / 60);
         const selected = root.state && root.state.activeWorkout && root.state.activeWorkout.id === w.id;
         const star = isRecommended ? '<span class="star-badge" aria-label="Recommandée">★ </span>' : '';
-        return `<button class="workout-compact-row${selected ? ' selected' : ''}" role="button" data-category="${escapeHtml(w.category)}" data-duration="${minutes}" data-difficulty="${w.difficulty}" onclick="CycloTrainingUI.showWorkout('${w.id}')">
+        const activityLabel = w.activity_type === 'elliptical' ? 'Elliptique' : 'Vélo';
+        return `<button class="workout-compact-row${selected ? ' selected' : ''}" role="button" data-activity="${w.activity_type || 'cycling'}" data-category="${escapeHtml(w.category)}" data-duration="${minutes}" data-difficulty="${w.difficulty}" onclick="CycloTrainingUI.showWorkout('${w.id}')">
             <div class="workout-row-info">
                 <div class="workout-row-title">${star}${escapeHtml(w.name)}</div>
-                <div class="workout-row-meta">${escapeHtml(w.category)} · ${minutes} min · Niveau ${w.difficulty}/5</div>
+                <div class="workout-row-meta">${activityLabel} · ${escapeHtml(w.category)} · ${minutes} min · Niveau ${w.difficulty}/5</div>
             </div>
             ${miniProfileSvg(w, selected)}
         </button>`;
@@ -150,7 +151,8 @@
         const rec = document.getElementById('recommendedWorkouts');
         const all = document.getElementById('allWorkouts');
         if (!rec || !all || !root.CycloTrainingLibrary) return;
-        const result = root.CycloTrainingRecommendations.recommend(p, ownSessions(), root.CycloTrainingLibrary);
+        const activity = (root.state && root.state.trainingActivityType) || 'cycling';
+        const result = root.CycloTrainingRecommendations.recommend(p, ownSessions(), root.CycloTrainingLibrary, 3, Date.now(), activity);
         const selectedStatus = document.getElementById('selectedWorkoutStatus');
         if (selectedStatus) {
             const selected = root.state && root.state.activeWorkout;
@@ -170,13 +172,39 @@
     }
 
     function filterWorkouts() {
+        const activity = (root.state && root.state.trainingActivityType) || 'cycling';
         const category = (document.getElementById('workoutCategoryFilter') || {}).value || '';
         const duration = Number((document.getElementById('workoutDurationFilter') || {}).value) || 0;
         const difficulty = Number((document.getElementById('workoutDifficultyFilter') || {}).value) || 0;
         document.querySelectorAll('#allWorkouts .workout-compact-row, #allWorkouts .training-card').forEach(card => {
-            const ok = (!category || card.dataset.category === category) && (!duration || Number(card.dataset.duration) <= duration) && (!difficulty || Number(card.dataset.difficulty) <= difficulty);
+            const ok = card.dataset.activity === activity && (!category || card.dataset.category === category) && (!duration || Number(card.dataset.duration) <= duration) && (!difficulty || Number(card.dataset.difficulty) <= difficulty);
             card.style.display = ok ? 'flex' : 'none';
         });
+        document.querySelectorAll('[data-workout-activity]').forEach(button => {
+            const selected = button.dataset.workoutActivity === activity;
+            button.classList.toggle('active', selected);
+            button.setAttribute('aria-selected', selected ? 'true' : 'false');
+        });
+        const hint = document.getElementById('workoutActivityHint');
+        if (hint) hint.textContent = activity === 'elliptical'
+            ? 'Résistance automatique disponible avec un appareil elliptique FTMS compatible.'
+            : 'Séances pilotées par puissance et cadence pour vélo / home trainer.';
+    }
+
+    function setTrainingActivity(activity) {
+        if (activity !== 'cycling' && activity !== 'elliptical') return;
+        if (root.state) {
+            root.state.trainingActivityType = activity;
+            root.state.trainingActivityManual = true;
+        }
+        const selected = root.state && root.state.activeWorkout;
+        if (selected && (selected.activity_type || 'cycling') !== activity) {
+            root.state.activeWorkout = null;
+            if (root.showAppToast) root.showAppToast('La séance sélectionnée a été retirée car elle appartient à l’autre activité.');
+            if (root.updateKioskWorkoutBanner) root.updateKioskWorkoutBanner();
+        }
+        filterWorkouts();
+        renderWorkouts();
     }
 
     function showWorkout(id) {
@@ -199,13 +227,14 @@
         document.getElementById('workoutDetailContent').innerHTML = `
             <p>${escapeHtml(w.description)}</p>
             <p><strong>Objectif :</strong> ${escapeHtml(w.objective)}</p>
-            <p class="muted">${Math.round(w.duration_seconds / 60)} min · ${escapeHtml(w.category)} · Niveau ${w.difficulty}/5</p>
+            <p class="muted">${w.activity_type === 'elliptical' ? 'Elliptique' : 'Vélo'} · ${Math.round(w.duration_seconds / 60)} min · ${escapeHtml(w.category)} · Niveau ${w.difficulty}/5</p>
             ${profile}
             <ol>${w.steps.map((s, index) => {
                 const cadenceGuidance = s.cadence_target ? ` · ${s.cadence_min}–${s.cadence_max} tr/min` : '';
+                const resistanceGuidance = s.resistance_target != null ? ` · Résistance ${s.resistance_target}/10` : '';
                 const guidance = w.is_ftp_test
                     ? `${s.rpe ? `RPE ${s.rpe}` : 'Au ressenti'}${s.effort_cue ? ` · ${s.effort_cue}` : ''}`
-                    : `${state.ftp ? `${Math.round(state.ftp * s.target_pct)} W (${s.type})` : `${s.type}, au ressenti`}${cadenceGuidance}`;
+                    : `${w.activity_type === 'elliptical' ? 'Elliptique' : (state.ftp ? `${Math.round(state.ftp * s.target_pct)} W (${s.type})` : `${s.type}, au ressenti`)}${cadenceGuidance}${resistanceGuidance}`;
                 return `<li><span class="workout-step-index">${index + 1}</span><span class="workout-step-copy"><strong>${escapeHtml(s.desc)} · ${root.formatTime(s.duration)}</strong><span>${escapeHtml(guidance)}</span></span></li>`;
             }).join('')}</ol>
             ${w.is_ftp_test ? '<p class="training-warning">Limite : 95 % de 20 minutes est une approximation influencée par le protocole, la motivation et la fatigue.</p>' : ''}
@@ -285,7 +314,7 @@
         const p = activeProfile();
         const target = document.getElementById('geminiAdviceText');
         if (!p || !target) return;
-        const local = root.CycloTrainingRecommendations.recommend(p, ownSessions(), root.CycloTrainingLibrary);
+        const local = root.CycloTrainingRecommendations.recommend(p, ownSessions(), root.CycloTrainingLibrary, 3, Date.now(), (root.state && root.state.trainingActivityType) || 'cycling');
         const button = document.getElementById('geminiAdviceBtn');
         target.classList.remove('training-error');
         target.textContent = 'Génération du conseil…';
@@ -305,5 +334,5 @@
     }
 
     function refresh() { renderFtpPanel(); loadPreferences(); renderWorkouts(); }
-    root.CycloTrainingUI = Object.freeze({ refresh, renderWorkouts, filterWorkouts, showWorkout, analyzeFtp, decideFtp, savePreferences, showPostSession, submitFeedback, skipFeedback, keepCurrentSession, discardCurrentSession, exportCurrentSession, emailCurrentSession, requestGeminiAdvice });
+    root.CycloTrainingUI = Object.freeze({ refresh, renderWorkouts, filterWorkouts, setTrainingActivity, showWorkout, analyzeFtp, decideFtp, savePreferences, showPostSession, submitFeedback, skipFeedback, keepCurrentSession, discardCurrentSession, exportCurrentSession, emailCurrentSession, requestGeminiAdvice });
 })(typeof window !== 'undefined' ? window : globalThis);

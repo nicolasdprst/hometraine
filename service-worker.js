@@ -1,6 +1,6 @@
-// Version: cyclodash-v34-resilient-assets
-const CACHE_NAME = 'cyclodash-v34-resilient-assets';
-const ASSET_VERSION = '34';
+// Version: cyclodash-v35-resilient-assets
+const CACHE_NAME = 'cyclodash-v35-resilient-assets';
+const ASSET_VERSION = '35';
 const ASSETS = [
   './index.html',
   './css/variables.css',
