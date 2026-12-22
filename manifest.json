@@ -8,13 +8,13 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "./icons/cyclodash-192.png",
+      "src": "./icons/cyclodash-192.png?v=34",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icons/cyclodash-512.png",
+      "src": "./icons/cyclodash-512.png?v=34",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

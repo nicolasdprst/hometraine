@@ -517,7 +517,7 @@ if ('serviceWorker' in navigator) {
         // GitHub Pages peut conserver le script du Service Worker dans son
         // cache HTTP. updateViaCache=none force le navigateur à vérifier sa
         // version à chaque ouverture, sans nécessiter de hard refresh.
-        navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./service-worker.js?version=34', { updateViaCache: 'none' })
             .then(reg => {
                 reg.update().catch(err => console.warn('Vérification du Service Worker impossible:', err));
                 // Détecter un worker déjà en attente

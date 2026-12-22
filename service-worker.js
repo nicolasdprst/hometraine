@@ -1,5 +1,6 @@
-// Version: cyclodash-v33-pr15-hotfix
-const CACHE_NAME = 'cyclodash-v33-pr15-hotfix';
+// Version: cyclodash-v34-resilient-assets
+const CACHE_NAME = 'cyclodash-v34-resilient-assets';
+const ASSET_VERSION = '34';
 const ASSETS = [
   './index.html',
   './css/variables.css',
@@ -39,16 +40,34 @@ function freshRequest(request) {
   return typeof Request === 'function' ? new Request(request, { cache: 'no-store' }) : request;
 }
 
+function versionedRequest(request) {
+  if (typeof Request !== 'function' || typeof URL !== 'function') return freshRequest(request);
+  const url = new URL(request.url || request, self.location.origin);
+  url.searchParams.set('__cyclodash_asset', ASSET_VERSION);
+  return new Request(url.toString(), { cache: 'no-store' });
+}
+
+function canonicalRequest(request) {
+  if (typeof Request !== 'function' || typeof URL !== 'function') return request;
+  const url = new URL(request.url || request, self.location.origin);
+  url.search = '';
+  return new Request(url.toString(), { cache: 'no-store' });
+}
+
+function isStaticAsset(request) {
+  return /\.(?:css|js|svg|png|jpg|jpeg|webp|woff2?|ttf|json|ico)$/i.test(new URL(request.url).pathname);
+}
+
 // Installation et mise en cache initiale
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       await Promise.all(ASSETS.map(async (asset) => {
-        const response = await fetch(freshRequest(asset));
+        const response = await fetch(versionedRequest(asset));
         if (!response.ok) throw new Error(`Impossible de mettre en cache ${asset}`);
         await cache.put(asset, response);
       }));
-    })
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -75,7 +94,7 @@ self.addEventListener('activate', (e) => {
   self.clients.claim();
 });
 
-// Navigation réseau avec secours hors ligne, ressources statiques cache-first.
+// Navigation et assets en réseau d'abord, avec secours hors ligne.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const requestUrl = new URL(e.request.url);
@@ -90,22 +109,23 @@ self.addEventListener('fetch', (e) => {
 
   if (e.request.mode === 'navigate') {
     e.respondWith(
-      fetch(freshRequest(e.request))
+      fetch(versionedRequest(e.request))
         .catch(() => caches.match('./index.html'))
     );
     return;
   }
-  // En ligne, récupérer la dernière ressource puis actualiser le cache.
-  // Hors-ligne, utiliser la dernière copie connue.
+  // Les assets sont toujours demandés avec une clé de version. Cela neutralise
+  // les caches HTTP/CDN persistants des téléphones qui reviennent longtemps
+  // après la dernière ouverture de l'application.
   e.respondWith(
-    fetch(freshRequest(e.request))
+    fetch(isStaticAsset(e.request) ? versionedRequest(e.request) : freshRequest(e.request))
       .then((response) => {
         if (response && response.ok) {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
+          caches.open(CACHE_NAME).then((cache) => cache.put(canonicalRequest(e.request), copy)).catch(() => {});
         }
         return response;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request).then(hit => hit || caches.match(canonicalRequest(e.request))))
   );
 });
