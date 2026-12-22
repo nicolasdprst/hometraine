@@ -25,6 +25,7 @@ const state = {
     ftmsControlPointHandler: null,
     ftmsControlGranted: false,
     lastRequestedResistance: null,
+    resistanceCommandInFlight: false,
     heartRateCharacteristic: null,
     heartRateNotificationHandler: null,
     legacyCharacteristic: null,

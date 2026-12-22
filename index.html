@@ -99,10 +99,8 @@
                 <div class="power-stats-line">Moyenne <span id="kioskAvgWattsVal">0</span> W · Max <span id="wattsMaxVal">0</span> W</div>
             </section>
 
-            <div id="sessionActions" class="session-actions" aria-label="Contrôles de séance">
+            <div id="sessionStartAction" class="session-actions session-start-actions" aria-label="Démarrer la séance">
                 <button id="kioskStartBtn" class="btn btn-primary btn-wide" style="display:none">Démarrer</button>
-                <button id="kioskPauseBtn" class="btn btn-secondary" style="display:none">Pause</button>
-                <button id="kioskStopBtn" class="btn btn-danger" style="display:none">Terminer</button>
             </div>
 
             <div id="metricsCarousel" class="metrics-carousel" aria-label="Métriques en direct" tabindex="0">
@@ -117,6 +115,11 @@
                     <div><small>Fréquence cardiaque</small><strong><span id="kioskHeartRateVal">—</span> <span>bpm</span></strong></div>
                     <div><small>Calories mesurées</small><strong><span id="kioskCaloriesVal">—</span> <span>kcal</span></strong></div>
                 </div>
+            </div>
+
+            <div id="sessionActions" class="session-actions session-secondary-actions" aria-label="Contrôles de séance">
+                <button id="kioskPauseBtn" class="btn btn-secondary" style="display:none">Pause</button>
+                <button id="kioskStopBtn" class="btn btn-danger" style="display:none">Terminer</button>
             </div>
 
         </section>

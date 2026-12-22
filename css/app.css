@@ -184,6 +184,8 @@ body.zone-low::before {
 .power-reading strong { font-size: clamp(84px, 28vw, 120px); font-weight: 600; letter-spacing: -.05em; line-height: 1; }
 .power-reading strong.is-idle { color: var(--text-secondary); opacity: .5; }
 .power-reading > span { color: var(--text-secondary); font-size: 24px; font-weight: 500; }
+.power-hero.zone-ok { background: var(--tint-ok); }
+.power-hero.zone-high, .power-hero.zone-low { background: var(--tint-bad); }
 .target-badge { display: inline-flex; margin-top: 12px; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; border: 0; }
 .target-badge.ok { background: rgba(111, 207, 151, .14); color: var(--ok-text); }
 .target-badge.high, .target-badge.low { background: rgba(235, 87, 87, .14); color: #F77A8A; }
@@ -199,6 +201,8 @@ body.zone-low::before {
 .ride-stats strong.is-idle, .ride-stats strong span.is-idle { color: var(--text-secondary); opacity: .5; }
 .ride-stats strong span:last-child { font-size: 12px; color: var(--text-secondary); font-weight: normal; }
 .session-actions { display: flex; gap: 10px; padding: 10px; margin: 8px 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; flex: 0 0 auto; box-shadow: 0 8px 22px rgba(0,0,0,.12); }
+.session-start-actions { margin-top: 4px; margin-bottom: 10px; }
+.session-secondary-actions { margin-top: 12px; }
 .session-actions > * { flex: 1; height: 48px; font-size: 15px; font-weight: 600; border-radius: 10px; }
 .session-actions:not(.is-recording) #kioskStartBtn { flex: 1 1 100%; }
 .diagnostic-compact-label { display: none; }
