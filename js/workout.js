@@ -88,9 +88,10 @@ function advanceWorkout(elapsedSeconds) {
     if (state.currentWorkoutStepIndex !== previousStep && state.currentTab === 'dashboard') {
         renderWorkoutStepList();
     }
-    if (state.currentWorkoutStepIndex !== previousStep && state.activeWorkout) {
-        const nextStep = state.activeWorkout.steps[state.currentWorkoutStepIndex];
-        if (window.applyWorkoutResistanceTarget) window.applyWorkoutResistanceTarget(nextStep);
+    if (state.activeWorkout && window.applyWorkoutResistanceTarget) {
+        // Réessaie à chaque tick : le contrôle FTMS peut répondre avec un léger délai.
+        const currentStep = state.activeWorkout.steps[state.currentWorkoutStepIndex];
+        window.applyWorkoutResistanceTarget(currentStep);
     }
 }
 

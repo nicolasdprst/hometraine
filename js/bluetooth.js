@@ -129,6 +129,7 @@ function syncControlsUI() {
     const kioskChangeBtn = document.getElementById('kioskChangeBtn');
     const kioskDemoBtn = document.getElementById('kioskDemoBtn');
     const kioskStartBtn = document.getElementById('kioskStartBtn');
+    const sessionStartAction = document.getElementById('sessionStartAction');
     const kioskPauseBtn = document.getElementById('kioskPauseBtn');
     const kioskStopBtn = document.getElementById('kioskStopBtn');
     const devMode = localStorage.getItem('devMode') === 'true';
@@ -140,8 +141,12 @@ function syncControlsUI() {
     if (kioskChangeBtn) kioskChangeBtn.style.display = (isConn && !isRec && !state.isDemoMode) ? 'inline-flex' : 'none';
     if (kioskDemoBtn) kioskDemoBtn.style.display = (!isConn && !isRec && devMode) ? 'inline-flex' : 'none';
     if (kioskStartBtn) kioskStartBtn.style.display = (isConn && !isRec) ? 'flex' : 'none';
+    if (sessionStartAction) sessionStartAction.style.display = (isConn && !isRec) ? 'flex' : 'none';
     const sessionActions = document.getElementById('sessionActions');
-    if (sessionActions) sessionActions.classList.toggle('is-recording', isRec);
+    if (sessionActions) {
+        sessionActions.classList.toggle('is-recording', isRec);
+        sessionActions.style.display = isRec ? 'flex' : 'none';
+    }
     if (kioskPauseBtn) {
         kioskPauseBtn.style.display = isRec ? 'flex' : 'none';
         kioskPauseBtn.innerText = state.isPaused ? 'Reprendre' : 'Pause';
@@ -182,6 +187,7 @@ async function cleanupBleSubscriptions() {
     state.ftmsControlPointHandler = null;
     state.ftmsControlGranted = false;
     state.lastRequestedResistance = null;
+    state.resistanceCommandInFlight = false;
     state.heartRateCharacteristic = null;
     state.heartRateNotificationHandler = null;
     state.legacyCharacteristic = null;
@@ -347,6 +353,7 @@ async function connectTrainer(forceSelect = false) {
         state.bleCapabilities = {};
         state.ftmsControlGranted = false;
         state.lastRequestedResistance = null;
+        state.resistanceCommandInFlight = false;
 
         const subscribe = async (characteristic, handler) => {
             await characteristic.startNotifications();
@@ -561,7 +568,8 @@ async function applyWorkoutResistanceTarget(step) {
     if (!step || step.resistance_target == null || !state.autoResistanceEnabled) return false;
     if (state.activityType !== 'elliptical' || state.bleProtocol !== 'ftms-cross-trainer' || !state.ftmsControlPoint || !state.ftmsControlGranted || !state.gattConnected) return false;
     const target = Math.max(-100, Math.min(100, Number(step.resistance_target)));
-    if (!Number.isFinite(target) || state.lastRequestedResistance === target) return false;
+    if (!Number.isFinite(target) || state.lastRequestedResistance === target || state.resistanceCommandInFlight) return false;
+    state.resistanceCommandInFlight = true;
     try {
         const command = CycloBleProtocols.encodeFtmsSetTargetResistance(target);
         if (state.ftmsControlPoint.writeValueWithResponse) await state.ftmsControlPoint.writeValueWithResponse(command);
@@ -573,6 +581,8 @@ async function applyWorkoutResistanceTarget(step) {
         state.bleCapabilities.resistanceControl = false;
         debugLog(`Réglage résistance FTMS impossible : ${error.message}`, 'warn');
         return false;
+    } finally {
+        state.resistanceCommandInFlight = false;
     }
 }
 window.applyWorkoutResistanceTarget = applyWorkoutResistanceTarget;

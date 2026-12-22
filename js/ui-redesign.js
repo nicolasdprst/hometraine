@@ -6,6 +6,12 @@
     let targetState = 'neutral';
 
     function el(id) { return document.getElementById(id); }
+    function clearZoneClasses() {
+        const classes = ['zone-ok', 'zone-high', 'zone-low'];
+        document.body.classList.remove(...classes);
+        const wattsCard = el('kioskWattsCard');
+        if (wattsCard) wattsCard.classList.remove(...classes);
+    }
     function number(value, fallback = 0) { return Number.isFinite(Number(value)) ? Number(value) : fallback; }
     function escapeHtml(value) {
         return String(value == null ? '' : value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
@@ -148,7 +154,7 @@
             badge.textContent = 'Effort au ressenti';
             const rpe = current.step.rpe ? `RPE ${current.step.rpe}` : 'Au ressenti';
             detail.textContent = current.step.effort_cue ? `${rpe} · ${current.step.effort_cue}` : rpe;
-            document.body.classList.remove('zone-ok', 'zone-high', 'zone-low');
+            clearZoneClasses();
             return;
         }
 
@@ -168,7 +174,7 @@
             } else {
                 detail.textContent = 'Roule libre';
             }
-            document.body.classList.remove('zone-ok', 'zone-high', 'zone-low');
+            clearZoneClasses();
             return;
         }
 
@@ -177,7 +183,7 @@
             badge.className = 'target-badge neutral';
             badge.textContent = `Cadence cible · ${cadenceMin}–${cadenceMax} tr/min`;
             detail.textContent = `${current.step.desc} · priorité à la fluidité`;
-            document.body.classList.remove('zone-ok', 'zone-high', 'zone-low');
+            clearZoneClasses();
             return;
         }
 
@@ -187,7 +193,9 @@
         const pct = number(root.state.ftp) ? Math.round(target / number(root.state.ftp) * 100) : 0;
         detail.textContent = `${cogganZoneString(current.step.type, pct)}${cadenceTarget ? ` · ${cadenceMin}–${cadenceMax} tr/min` : ''}`;
 
-        const isActivelyRiding = root.state.isRecording && !root.state.isPaused && Number.isFinite(power) && power > 0;
+        const isActivelyRiding = root.state.isRecording && !root.state.isPaused && (
+            (Number.isFinite(power) && power >= 0) || (Number.isFinite(cadence) && cadence > 0)
+        );
         const cadenceState = cadenceTarget && Number.isFinite(cadence) && cadence > 0
             ? (cadence < cadenceMin ? 'low' : cadence > cadenceMax ? 'high' : 'ok')
             : null;
@@ -212,9 +220,11 @@
             badge.textContent = cadenceState ? `Cadence stable · ${cadenceMin}–${cadenceMax} tr/min` : `Dans la cible · ${rangeLow}–${rangeHigh} W`;
         }
 
-        document.body.classList.remove('zone-ok', 'zone-high', 'zone-low');
+        clearZoneClasses();
+        const wattsCard = el('kioskWattsCard');
         if (enabled && isActivelyRiding && targetState !== 'neutral') {
             document.body.classList.add(`zone-${targetState}`);
+            if (wattsCard) wattsCard.classList.add(`zone-${targetState}`);
         }
     }
 
