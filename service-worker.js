@@ -1,5 +1,5 @@
-// Version: cyclodash-v31-no-http-cache
-const CACHE_NAME = 'cyclodash-v31-no-http-cache';
+// Version: cyclodash-v32-ftms-elliptic
+const CACHE_NAME = 'cyclodash-v32-ftms-elliptic';
 const ASSETS = [
   './index.html',
   './css/variables.css',
@@ -10,6 +10,7 @@ const ASSETS = [
   './fonts/inter-latin.woff2',
   './js/vendor/chart.umd.js',
   './js/state.js',
+  './js/ble-protocols.js',
   './js/supabase.js',
   './js/storage.js',
   './js/profiles.js',

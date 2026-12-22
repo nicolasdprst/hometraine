@@ -71,6 +71,7 @@
                     <span id="kioskBleText">Déconnecté</span>
                     <button id="kioskConnectBtn" class="btn btn-secondary btn-sm" style="display:none">Connecter</button>
                     <button id="kioskDemoBtn" class="btn btn-secondary btn-sm" style="display:none">Mode démo</button>
+                    <button class="btn btn-secondary btn-sm" onclick="openBleDiagnostics()" aria-label="Ouvrir le diagnostic Bluetooth">Diagnostic</button>
                     <span id="status" class="visually-hidden">Déconnecté</span>
                 </div>
                 <button id="kioskProfileBadge" class="profile-chip" onclick="profilesManager.showPicker()" aria-label="Changer de profil">
@@ -102,6 +103,11 @@
                 <div><small>Cadence</small><strong><span id="kioskCadenceVal" class="is-idle">0</span> <span>tr/min</span></strong></div>
                 <div><small>Durée</small><strong id="kioskDurationVal">00:00</strong></div>
                 <div><small>Distance</small><strong><span id="kioskDistanceVal">0.00</span> <span>km</span></strong></div>
+            </div>
+            <div id="ellipticalMachineStats" class="ride-stats machine-stats" aria-label="Mesures de la machine" style="display:none">
+                <div><small>Résistance</small><strong><span id="kioskResistanceVal">—</span></strong></div>
+                <div><small>Fréquence cardiaque</small><strong><span id="kioskHeartRateVal">—</span> <span>bpm</span></strong></div>
+                <div><small>Calories mesurées</small><strong><span id="kioskCaloriesVal">—</span> <span>kcal</span></strong></div>
             </div>
 
             <div class="session-actions">
@@ -423,6 +429,7 @@
     </div>
 
     <div id="emailSessionModal" class="modal-overlay email-modal" role="dialog" aria-modal="true" aria-labelledby="emailSessionTitle" style="display:none"><div class="modal-card"><span class="modal-kicker">Export</span><h2 id="emailSessionTitle">Envoyer la séance par e-mail</h2><p id="emailSessionSummary" class="muted"></p><label for="emailRecipientInput">Destinataire</label><input type="email" id="emailRecipientInput" class="form-control" inputmode="email" autocomplete="email" placeholder="cycliste@exemple.fr"><p id="emailRecipientError" class="form-error" role="alert"></p><div class="email-attachment-row"><span>Fichier joint</span><strong>Activité TCX</strong></div><p id="emailSendStatus" role="status"></p><div class="button-row"><button id="cancelEmailSessionBtn" class="btn btn-secondary">Annuler</button><button id="sendEmailSessionBtn" class="btn btn-primary">Envoyer</button></div></div></div>
+    <div id="bleDiagnosticModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="bleDiagnosticTitle" style="display:none"><div class="modal-card"><span class="modal-kicker">Bluetooth Low Energy</span><h2 id="bleDiagnosticTitle">Diagnostic Bluetooth</h2><p class="muted">Les trames affichées sont brutes et ne sont jamais envoyées.</p><pre id="bleDiagnosticOutput" style="max-height:45vh;overflow:auto;white-space:pre-wrap;font-size:.75rem"></pre><div class="button-row"><button class="btn btn-secondary" onclick="state.bleDiagnosticLog=[]; renderBleDiagnostics()">Effacer</button><button class="btn btn-primary" onclick="closeBleDiagnostics()">Fermer</button></div></div></div>
     <div id="sessionAnalyticsView" role="dialog" aria-modal="true" aria-label="Analyse de séance"><div id="analyticsLoader"><div class="sa-loader-spinner"></div><div>Chargement de l’analyse…</div></div><div id="analyticsContent"></div></div>
     <div id="appToast" class="app-toast" role="status" aria-live="polite" style="display:none"></div>
 
@@ -443,6 +450,7 @@
     <script src="js/email.js"></script>
     <script src="js/session-detail.js"></script>
     <script src="js/session.js"></script>
+    <script src="js/ble-protocols.js"></script>
     <script src="js/bluetooth.js"></script>
     <script src="js/ui-redesign.js"></script>
     <script src="js/main.js"></script>

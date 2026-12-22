@@ -40,7 +40,10 @@ async function saveSessionToHistory() {
     const maxCadence = Math.round(state.maxCadence || 0);
     const totalDistM = state.totalDistanceM;
     const totalWorkKJ = Math.round(state.totalWorkJ / 1000);
-    const energyKcal = totalWorkKJ;
+    const measuredCalories = (state.sessionData.calories || []).filter(value => Number.isFinite(value));
+    const energyKcal = measuredCalories.length ? Math.max(...measuredCalories) : totalWorkKJ;
+    const measuredResistance = (state.sessionData.resistance || []).filter(value => Number.isFinite(value));
+    const measuredHeartRate = (state.sessionData.heartRate || []).filter(value => Number.isFinite(value));
 
     const sessionSummary = {
         id: sessionId,
@@ -59,6 +62,11 @@ async function saveSessionToHistory() {
         max_cadence_rpm: maxCadence,
         total_work_kj: totalWorkKJ,
         energy_kcal: energyKcal,
+        calories_source: measuredCalories.length ? 'measured' : 'estimated_from_work',
+        avg_resistance_level: measuredResistance.length ? parseFloat((measuredResistance.reduce((a, b) => a + b, 0) / measuredResistance.length).toFixed(1)) : null,
+        max_resistance_level: measuredResistance.length ? Math.max(...measuredResistance) : null,
+        avg_heart_rate_bpm: measuredHeartRate.length ? Math.round(measuredHeartRate.reduce((a, b) => a + b, 0) / measuredHeartRate.length) : null,
+        max_heart_rate_bpm: measuredHeartRate.length ? Math.max(...measuredHeartRate) : null,
         workout_id: (state.activeWorkout && state.activeWorkout.id) ? state.activeWorkout.id : null,
         workout_name: (state.activeWorkout && state.activeWorkout.name) ? state.activeWorkout.name : 'Roule Libre',
         ftp_at_session_watts: state.ftp || null,
@@ -88,6 +96,9 @@ async function saveSessionToHistory() {
         speed: [...state.sessionData.speed],
         cadence: [...(state.sessionData.cadence || [])],
         distance: [...(state.sessionData.distance || [])]
+        , resistance: [...(state.sessionData.resistance || [])]
+        , calories: [...(state.sessionData.calories || [])]
+        , heartRate: [...(state.sessionData.heartRate || [])]
     };
 
     // 1. Sauvegarde locale immédiate (historique résumés)
@@ -440,7 +451,8 @@ async function renderHistory() {
         title.textContent = s.workout_name || 'Roule libre';
         const subtitle = document.createElement('div');
         subtitle.className = 'history-item-subtitle';
-        subtitle.textContent = `${capDateStr} · ${durMin} min · ${distKm} km`;
+        const machineInfo = s.avg_heart_rate_bpm ? ` · ${Math.round(s.avg_heart_rate_bpm)} bpm` : (s.avg_resistance_level !== null && s.avg_resistance_level !== undefined ? ` · Rés. ${s.avg_resistance_level}` : '');
+        subtitle.textContent = `${capDateStr} · ${durMin} min · ${distKm} km${machineInfo}`;
         content.append(title, subtitle);
 
         const powerBox = document.createElement('div');
@@ -598,16 +610,20 @@ function buildTCX(session, detailedData) {
         const ptDate = recordedTimestamp ? new Date(recordedTimestamp) : new Date(startDate.getTime() + elapsed * 1000);
         const powerXml = Number.isFinite(w) ? `\n          <Watts>${Math.round(w)}</Watts>` : '';
         const speedXml = Number.isFinite(s) ? `\n          <Speed>${(s / 3.6).toFixed(2)}</Speed>` : '';
-        const extensionsXml = (powerXml || speedXml) ? `
+        const hr = detailedData.heartRate && Number.isFinite(detailedData.heartRate[i]) ? detailedData.heartRate[i] : null;
+        const calories = detailedData.calories && Number.isFinite(detailedData.calories[i]) ? detailedData.calories[i] : null;
+        const resistance = detailedData.resistance && Number.isFinite(detailedData.resistance[i]) ? detailedData.resistance[i] : null;
+        const heartRateXml = hr !== null ? `\n      <HeartRateBpm><Value>${Math.round(hr)}</Value></HeartRateBpm>` : '';
+        const extensionsXml = (powerXml || speedXml || resistance !== null) ? `
       <Extensions>
-        <TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2">${powerXml}${speedXml}
+        <TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2">${powerXml}${speedXml}${resistance !== null ? `\n          <Resistance>${resistance.toFixed(1)}</Resistance>` : ''}
         </TPX>
       </Extensions>` : '';
 
         trackpoints += `
     <Trackpoint>
       <Time>${ptDate.toISOString()}</Time>
-      <DistanceMeters>${currentDist.toFixed(2)}</DistanceMeters>${extensionsXml}
+      <DistanceMeters>${currentDist.toFixed(2)}</DistanceMeters>${heartRateXml}${extensionsXml}
     </Trackpoint>`;
     }
 
