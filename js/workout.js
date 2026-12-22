@@ -26,7 +26,10 @@ function getWorkoutStepGuidance(workout, step) {
         const rpe = step.rpe ? `RPE ${step.rpe}` : 'Au ressenti';
         return step.effort_cue ? `${rpe} · ${step.effort_cue}` : rpe;
     }
-    return `Zone ${step.type} (${getZoneTargetString(step.type)})${cadence}`;
+    const resistance = step.resistance_target != null ? ` · Résistance ${step.resistance_target}/10` : '';
+    return workout && workout.activity_type === 'elliptical'
+        ? `Elliptique${cadence}${resistance}`
+        : `Zone ${step.type} (${getZoneTargetString(step.type)})${cadence}${resistance}`;
 }
 
 function getZoneColor(zoneStr) {
@@ -51,6 +54,10 @@ function selectWorkout(workoutId) {
             ? window.CycloTrainingLibrary.get(workoutId)
             : null;
         if (!selectedWorkout) return;
+        const activity = selectedWorkout.activity_type || 'cycling';
+        if (state.trainingActivityType !== activity && window.CycloTrainingUI && window.CycloTrainingUI.setTrainingActivity) {
+            window.CycloTrainingUI.setTrainingActivity(activity);
+        }
         if (selectedWorkout.requires_ftp && !Number(state.ftp)) {
             alert('Cette séance nécessite une FTP connue. Vous pouvez saisir votre FTP, lancer le test guidé ou choisir une séance facile au ressenti.');
             return;
@@ -80,6 +87,10 @@ function advanceWorkout(elapsedSeconds) {
 
     if (state.currentWorkoutStepIndex !== previousStep && state.currentTab === 'dashboard') {
         renderWorkoutStepList();
+    }
+    if (state.currentWorkoutStepIndex !== previousStep && state.activeWorkout) {
+        const nextStep = state.activeWorkout.steps[state.currentWorkoutStepIndex];
+        if (window.applyWorkoutResistanceTarget) window.applyWorkoutResistanceTarget(nextStep);
     }
 }
 

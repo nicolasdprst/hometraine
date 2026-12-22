@@ -36,5 +36,10 @@ assert.deepStrictEqual(old, { protocol: 'domyos-legacy', valid: true, speed: 10,
 assert.strictEqual(protocols.decodeLegacyDomyosElliptical(payload([1, 2])).valid, false);
 assert(protocols.LEGACY_INIT_FRAMES.length >= 10, 'le handshake legacy doit couvrir la séquence QDomyos');
 assert.deepStrictEqual(Array.from(protocols.LEGACY_KEEP_ALIVE), [0xF0, 0xAC, 0x9C]);
+assert.deepStrictEqual(Array.from(protocols.encodeFtmsRequestControl()), [0x00]);
+assert.deepStrictEqual(Array.from(protocols.encodeFtmsSetTargetResistance(2)), [0x04, 0x14, 0x00]);
+assert.deepStrictEqual(Array.from(protocols.encodeFtmsSetTargetResistance(7.5)), [0x04, 0x4b, 0x00]);
+assert.deepStrictEqual(Array.from(protocols.encodeFtmsSetTargetResistance(200)), [0x04, 0x64, 0x00]);
+assert.throws(() => protocols.encodeFtmsSetTargetResistance(NaN), /invalide/);
 
 console.log('test_elliptic_ble: ok');

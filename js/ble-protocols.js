@@ -9,6 +9,7 @@
     const UUID = {
         FTMS: 0x1826,
         CROSS_TRAINER_DATA: 0x2ACE,
+        FITNESS_MACHINE_CONTROL_POINT: 0x2AD9,
         HEART_RATE: 0x180D,
         HEART_RATE_MEASUREMENT: 0x2A37,
         CYCLING_POWER: 0x1818,
@@ -122,5 +123,12 @@
     ].map(frame => Uint8Array.from(frame));
     const LEGACY_KEEP_ALIVE = Uint8Array.from([0xF0, 0xAC, 0x9C]);
 
-    return { UUID, decodeFtmsCrossTrainerData, decodeHeartRate, decodeLegacyDomyosElliptical, LEGACY_INIT_FRAMES, LEGACY_KEEP_ALIVE };
+    function encodeFtmsRequestControl() { return Uint8Array.from([0x00]); }
+    function encodeFtmsSetTargetResistance(level) {
+        if (!Number.isFinite(level)) throw new TypeError('Résistance FTMS invalide');
+        const value = Math.max(-100, Math.min(100, Math.round(level * 10)));
+        return Uint8Array.from([0x04, value & 0xff, (value >> 8) & 0xff]);
+    }
+
+    return { UUID, decodeFtmsCrossTrainerData, decodeHeartRate, decodeLegacyDomyosElliptical, encodeFtmsRequestControl, encodeFtmsSetTargetResistance, LEGACY_INIT_FRAMES, LEGACY_KEEP_ALIVE };
 });

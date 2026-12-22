@@ -84,8 +84,24 @@ function updateWakeLockUI() {
 }
 
 // --- DÉBUT DE SESSION ---
+function workoutActivityLabel(activityType) {
+    return activityType === 'elliptical' ? 'elliptique' : 'vélo';
+}
+
+function hasWorkoutDeviceMismatch() {
+    if (state.isDemoMode || !state.gattConnected || !state.activeWorkout) return false;
+    const workoutActivity = state.activeWorkout.activity_type || 'cycling';
+    const deviceActivity = state.activityType || 'cycling';
+    if (workoutActivity === deviceActivity) return false;
+    const message = `Cette séance est prévue pour l’activité ${workoutActivityLabel(workoutActivity)}, mais l’appareil connecté est détecté comme ${workoutActivityLabel(deviceActivity)}. Choisissez une séance compatible avant de démarrer.`;
+    if (window.showAppToast) window.showAppToast(message, 'warning');
+    else alert(message);
+    return true;
+}
+
 function startSession() {
     if (state.isRecording || (!state.isDemoMode && !state.gattConnected)) return;
+    if (hasWorkoutDeviceMismatch()) return;
     const activeProfile = window.profilesManager && window.profilesManager.activeProfile;
     if (!activeProfile) {
         window.profilesManager.showPicker(true);
@@ -118,6 +134,9 @@ function startSession() {
     state.maxSpeed = 0;
     state.currentWorkoutStepIndex = 0; 
     state.workoutStepTimeElapsed = 0;
+    if (state.activeWorkout && window.applyWorkoutResistanceTarget) {
+        window.applyWorkoutResistanceTarget(state.activeWorkout.steps[0]);
+    }
     if (window.resetMachineCounterBaselines) window.resetMachineCounterBaselines();
     
     state.sessionData = { time: [], timestamps: [], watts: [], speed: [], cadence: [], distance: [], resistance: [], calories: [], heartRate: [] };
@@ -456,6 +475,7 @@ function updateKioskWorkoutBanner() {
 // Expositions globales
 window.sessionTickInterval = sessionTickInterval;
 window.startSession = startSession;
+window.hasWorkoutDeviceMismatch = hasWorkoutDeviceMismatch;
 window.stopSession = stopSession;
 window.pauseSession = pauseSession;
 window.resumeSession = resumeSession;
