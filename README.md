@@ -129,7 +129,8 @@ Le code est organisé sans framework pour garantir une transparence totale, une 
 │   ├── README.md               # Documentation approfondie de l'architecture JS
 │   ├── state.js                # État global réactif, seuils et générateur d'identifiants
 │   ├── profiles.js             # Gestionnaire multi-profils et sélecteur Kiosk
-│   ├── bluetooth.js            # API Web Bluetooth, décodage GATT et mode démo
+│   ├── bluetooth.js            # API Web Bluetooth, détection et mode démo
+│   ├── ble-protocols.js        # Décodeurs FTMS 2ACE, fréquence cardiaque et Domyos legacy
 │   ├── session.js              # Chronomètre, intégration de l'effort et Wake Lock
 │   ├── ui-redesign.js          # Frise, feedback de cible et bilan de séance
 │   ├── workout.js              # Moteur des entraînements par intervalles
@@ -152,7 +153,7 @@ Le code est organisé sans framework pour garantir une transparence totale, une 
 ├── supabase/                   # Backend PostgreSQL & Edge Functions
 │   ├── README.md               # Guide d'installation et de configuration Supabase
 │   ├── config.toml             # Configuration du projet local Supabase
-│   ├── migrations/             # Migrations SQL versionnées (001 à 007)
+│   ├── migrations/             # Migrations SQL versionnées (001 à 008)
 │   └── functions/              # Edge Functions Deno (e-mail et conseil Gemini)
 │
 ├── google-apps-script/         # Passerelle d'envoi e-mail gratuite par Gmail

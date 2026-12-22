@@ -44,7 +44,10 @@ const CycloAnalytics = (() => {
                 watts: sanitizeNumber(rawData.watts && rawData.watts[i]),
                 speed: sanitizeNumber(rawData.speed && rawData.speed[i]),
                 cadence: sanitizeNumber(rawData.cadence && rawData.cadence[i]),
-                distance: sanitizeNumber(rawData.distance && rawData.distance[i])
+                distance: sanitizeNumber(rawData.distance && rawData.distance[i]),
+                resistance: sanitizeNumber(rawData.resistance && rawData.resistance[i]),
+                calories: sanitizeNumber(rawData.calories && rawData.calories[i]),
+                heartRate: sanitizeNumber(rawData.heartRate && rawData.heartRate[i])
             });
         }
         if (points.length === 0) return null;

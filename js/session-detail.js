@@ -9,6 +9,7 @@ const SessionDetail = (() => {
     let powerChartInstance = null;
     let speedChartInstance = null;
     let cadenceChartInstance = null;
+    let overlayChartInstance = null;
     let activeChartMode = 'power'; // 'power' | 'speed'
 
     // ── Navigation ────────────────────────────────────────────────────
@@ -289,6 +290,8 @@ const SessionDetail = (() => {
         const maxPower = stats ? stats.maxPower : (session.max_power_watts || session.maxWatts || 0);
         const avgSpeed = stats ? stats.avgSpeed : (session.avg_speed_kmh || session.avgSpeed || 0);
         const avgCadence = stats ? stats.avgCadence : (session.avg_cadence_rpm || 0);
+        const avgResistance = session.avg_resistance_level;
+        const avgHeartRate = session.avg_heart_rate_bpm;
         const workKJ = stats ? stats.totalWorkKJ : (session.total_work_kj || 0);
 
         const el = createElement('div', 'sa-section');
@@ -319,6 +322,8 @@ const SessionDetail = (() => {
                     <div class="sa-stat-value">${avgCadence || '—'}</div>
                     <div class="sa-stat-label">tr/min moy</div>
                 </div>
+                ${avgResistance !== null && avgResistance !== undefined ? `<div class="sa-stat-card"><div class="sa-stat-value">${avgResistance}</div><div class="sa-stat-label">résistance moy</div></div>` : ''}
+                ${avgHeartRate !== null && avgHeartRate !== undefined ? `<div class="sa-stat-card"><div class="sa-stat-value">${Math.round(avgHeartRate)}</div><div class="sa-stat-label">bpm moy</div></div>` : ''}
                 <div class="sa-stat-card">
                     <div class="sa-stat-value">${workKJ}</div>
                     <div class="sa-stat-label">kJ</div>
@@ -331,6 +336,7 @@ const SessionDetail = (() => {
     function renderChartSection(analysis) {
         const el = createElement('div', 'sa-section');
         const hasCadence = !!(analysis.chartData && analysis.chartData.cadence && analysis.chartData.cadence.some(point => point.cadence !== null));
+        const hasOverlay = hasCadence && !!(analysis.chartData.power && analysis.chartData.power.some(point => point.watts !== null));
         el.innerHTML = `
             <div class="sa-section-title">Graphiques</div>
             <div class="sa-chart-toggle">
@@ -343,6 +349,9 @@ const SessionDetail = (() => {
                 <button id="saChartCadenceBtn" class="sa-toggle-btn" onclick="SessionDetail.switchChart('cadence')" ${hasCadence ? '' : 'disabled aria-disabled="true"'}>
                     Cadence
                 </button>
+                <button id="saChartOverlayBtn" class="sa-toggle-btn" onclick="SessionDetail.switchChart('overlay')" ${hasOverlay ? '' : 'disabled aria-disabled="true"'}>
+                    Puissance + cadence
+                </button>
             </div>
             <div class="sa-chart-wrapper">
                 <canvas id="saPowerChart"></canvas>
@@ -352,6 +361,9 @@ const SessionDetail = (() => {
             </div>
             <div class="sa-chart-wrapper" style="display:none;">
                 <canvas id="saCadenceChart"></canvas>
+            </div>
+            <div class="sa-chart-wrapper" style="display:none;">
+                <canvas id="saOverlayChart"></canvas>
             </div>
         `;
 
@@ -532,7 +544,7 @@ const SessionDetail = (() => {
             ['Cadence moyenne', avgCadence ? `${avgCadence} tr/min` : '—'],
             ['Cadence maximale', maxCadence ? `${maxCadence} tr/min` : '—'],
             ['Travail mécanique', `${workKJ} kJ`],
-            ['Énergie (estimation)', `${kcal} kcal`],
+            [session.calories_source === 'measured' ? 'Énergie mesurée' : 'Énergie (estimation)', `${kcal} kcal`],
             ['FTP utilisée', ftpInfo]
         ];
 
@@ -584,6 +596,7 @@ const SessionDetail = (() => {
         initPowerChart(analysis);
         initSpeedChart(analysis);
         initCadenceChart(analysis);
+        initOverlayChart(analysis);
     }
 
     function initPowerChart(analysis) {
@@ -733,6 +746,28 @@ const SessionDetail = (() => {
         });
     }
 
+    function initOverlayChart(analysis) {
+        const canvas = document.getElementById('saOverlayChart');
+        if (!canvas || typeof Chart === 'undefined') return;
+        const power = analysis.chartData.power || [];
+        const cadence = analysis.chartData.cadence || [];
+        if (!power.length || !cadence.some(point => point.cadence !== null)) return;
+        const labels = power.map(point => formatChartTime(point.t));
+        const cadenceValues = labels.map((_, index) => cadence[index] ? cadence[index].cadence : null);
+        overlayChartInstance = new Chart(canvas.getContext('2d'), {
+            type: 'line',
+            data: { labels, datasets: [
+                { label: 'Puissance (W)', data: power.map(point => point.watts), borderColor: '#3b82f6', borderWidth: 1.5, pointRadius: 0, yAxisID: 'power', spanGaps: false },
+                { label: 'Cadence (tr/min)', data: cadenceValues, borderColor: '#f59e0b', borderWidth: 1.5, pointRadius: 0, yAxisID: 'cadence', spanGaps: false }
+            ] },
+            options: { ...getChartOptions('Mesures', analysis.basicStats.maxPower || 400), scales: {
+                x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,.12)' } },
+                power: { type: 'linear', position: 'left', title: { display: true, text: 'W' }, suggestedMax: analysis.basicStats.maxPower || 400 },
+                cadence: { type: 'linear', position: 'right', title: { display: true, text: 'tr/min' }, suggestedMax: Math.max(120, analysis.basicStats.maxCadence || 100), grid: { drawOnChartArea: false } }
+            } }
+        });
+    }
+
     function getChartOptions(yLabel, suggestedMax) {
         return {
             responsive: true,
@@ -809,16 +844,20 @@ const SessionDetail = (() => {
         const powerWrapper = wrappers[0];
         const speedWrapper = wrappers[1];
         const cadenceWrapper = wrappers[2];
+        const overlayWrapper = wrappers[3];
         const powerBtn = document.getElementById('saChartPowerBtn');
         const speedBtn = document.getElementById('saChartSpeedBtn');
         const cadenceBtn = document.getElementById('saChartCadenceBtn');
+        const overlayBtn = document.getElementById('saChartOverlayBtn');
 
         if (powerWrapper) powerWrapper.style.display = mode === 'power' ? 'block' : 'none';
         if (speedWrapper) speedWrapper.style.display = mode === 'speed' ? 'block' : 'none';
         if (cadenceWrapper) cadenceWrapper.style.display = mode === 'cadence' ? 'block' : 'none';
+        if (overlayWrapper) overlayWrapper.style.display = mode === 'overlay' ? 'block' : 'none';
         if (powerBtn) powerBtn.classList.toggle('active', mode === 'power');
         if (speedBtn) speedBtn.classList.toggle('active', mode === 'speed');
         if (cadenceBtn) cadenceBtn.classList.toggle('active', mode === 'cadence');
+        if (overlayBtn) overlayBtn.classList.toggle('active', mode === 'overlay');
     }
 
     function destroyCharts() {
@@ -833,6 +872,10 @@ const SessionDetail = (() => {
         if (cadenceChartInstance) {
             cadenceChartInstance.destroy();
             cadenceChartInstance = null;
+        }
+        if (overlayChartInstance) {
+            overlayChartInstance.destroy();
+            overlayChartInstance = null;
         }
     }
 

@@ -2,6 +2,35 @@
 
 function debugLog(msg, type = 'info') {
     console.log(`[${type.toUpperCase()}] ${msg}`);
+    if (window.state && Array.isArray(state.bleDiagnosticLog)) {
+        state.bleDiagnosticLog.push({ at: new Date().toISOString(), type, message: String(msg) });
+        if (state.bleDiagnosticLog.length > 200) state.bleDiagnosticLog.shift();
+        renderBleDiagnostics();
+    }
+}
+
+function renderBleDiagnostics() {
+    const output = document.getElementById('bleDiagnosticOutput');
+    if (!output) return;
+    const summary = {
+        device: state.bleDeviceName || null,
+        status: state.bleStatus,
+        protocol: state.bleProtocol,
+        capabilities: state.bleCapabilities,
+        connected: state.gattConnected
+    };
+    output.textContent = `${JSON.stringify(summary, null, 2)}\n\n${state.bleDiagnosticLog.map(item => `[${item.at}] ${item.type}: ${item.message}`).join('\n')}`;
+    output.scrollTop = output.scrollHeight;
+}
+
+function openBleDiagnostics() {
+    const modal = document.getElementById('bleDiagnosticModal');
+    if (modal) { modal.style.display = 'flex'; renderBleDiagnostics(); }
+}
+
+function closeBleDiagnostics() {
+    const modal = document.getElementById('bleDiagnosticModal');
+    if (modal) modal.style.display = 'none';
 }
 
 function updateBleStatusUI(status, deviceName = '') {
@@ -46,6 +75,7 @@ function updateLiveMetrics() {
     const speedAvailable = state.isDemoMode || (state.gattConnected && state.lastSpeedDataTime !== null && now - state.lastSpeedDataTime <= config.SPEED_FRESHNESS_MS);
 
     const cadenceAvailable = state.isDemoMode || (state.gattConnected && state.lastCadenceDataTime !== null && now - state.lastCadenceDataTime <= config.CADENCE_FRESHNESS_MS);
+    const machineFresh = (field) => state.isDemoMode || (state.gattConnected && state[field] !== null && now - state[field] <= config.BLE_NOTIFICATION_STALE_MS);
     // Compteur Kiosk
     const kioskWattsEl = document.getElementById('kioskWattsVal');
     const kioskSpeedEl = document.getElementById('kioskSpeedVal');
@@ -62,6 +92,17 @@ function updateLiveMetrics() {
         kioskCadenceEl.innerText = cadenceAvailable ? Math.round(state.currentCadence) : '0';
         kioskCadenceEl.classList.toggle('is-idle', !cadenceAvailable);
     }
+    const machineValues = [
+        ['kioskResistanceVal', machineFresh('lastResistanceDataTime') ? state.currentResistance : null, v => Number(v).toFixed(1), '—'],
+        ['kioskHeartRateVal', machineFresh('lastHeartRateDataTime') ? state.currentHeartRate : null, v => Math.round(v), '—'],
+        ['kioskCaloriesVal', machineFresh('lastCaloriesDataTime') ? state.currentCalories : null, v => Math.round(v), '—']
+    ];
+    machineValues.forEach(([id, value, format, empty]) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value === null || value === undefined ? empty : format(value);
+    });
+    const machineStats = document.getElementById('ellipticalMachineStats');
+    if (machineStats) machineStats.style.display = state.bleProtocol ? 'grid' : 'none';
 
     // Couleur dynamique de la zone de puissance
     let zoneStr = 'Z1';
@@ -113,12 +154,21 @@ function onDeviceDisconnected(event) {
 async function cleanupBleSubscriptions() {
     const subscriptions = [
         [state.powerCharacteristic, state.powerNotificationHandler],
-        [state.speedCharacteristic, state.speedNotificationHandler]
+        [state.speedCharacteristic, state.speedNotificationHandler],
+        [state.ftmsCharacteristic, state.ftmsNotificationHandler],
+        [state.heartRateCharacteristic, state.heartRateNotificationHandler],
+        [state.legacyCharacteristic, state.legacyNotificationHandler]
     ];
     state.powerCharacteristic = null;
     state.speedCharacteristic = null;
     state.powerNotificationHandler = null;
     state.speedNotificationHandler = null;
+    state.ftmsCharacteristic = null;
+    state.ftmsNotificationHandler = null;
+    state.heartRateCharacteristic = null;
+    state.heartRateNotificationHandler = null;
+    state.legacyCharacteristic = null;
+    state.legacyNotificationHandler = null;
     for (const [characteristic, handler] of subscriptions) {
         if (!characteristic) continue;
         try {
@@ -138,6 +188,10 @@ function markNotification(kind, generation) {
     if (kind === 'power') state.lastPowerDataTime = now;
     if (kind === 'speed') state.lastSpeedDataTime = now;
     if (kind === 'cadence') state.lastCadenceDataTime = now;
+    if (kind === 'distance') state.lastDistanceDataTime = now;
+    if (kind === 'resistance') state.lastResistanceDataTime = now;
+    if (kind === 'calories') state.lastCaloriesDataTime = now;
+    if (kind === 'heartRate') state.lastHeartRateDataTime = now;
     if (state.bleStatus === 'stale') updateBleStatusUI('connected', state.bleDeviceName);
     return true;
 }
@@ -153,11 +207,14 @@ async function connectTrainer() {
     try {
         updateBleStatusUI('connecting');
 
-        // FILTRES BLUETOOTH STRICTEMENT CONSERVÉS SANS MODIFICATION
         if (!state.device) {
             state.device = await navigator.bluetooth.requestDevice({
-                filters: [{ namePrefix: 'TURNO' }, { namePrefix: 'MISURO' }, { namePrefix: 'ELITE' }],
-                optionalServices: [0x1818, 0x1816]
+                filters: [
+                    { namePrefix: 'TURNO' }, { namePrefix: 'MISURO' }, { namePrefix: 'ELITE' },
+                    { namePrefix: 'Domyos-EL' }, { services: [0x1826] },
+                    { services: ['49535343-fe7d-4ae5-8fa9-9fafd205e455'] }
+                ],
+                optionalServices: [0x1818, 0x1816, 0x1826, 0x180D, '49535343-fe7d-4ae5-8fa9-9fafd205e455']
             });
         }
 
@@ -178,10 +235,77 @@ async function connectTrainer() {
         state.lastPowerDataTime = null;
         state.lastSpeedDataTime = null;
         state.lastCadenceDataTime = null;
+        state.lastDistanceDataTime = null;
+        state.lastResistanceDataTime = null;
+        state.lastCaloriesDataTime = null;
+        state.lastHeartRateDataTime = null;
         state.lastBleNotificationTime = null;
         state.currentWatts = 0;
         state.currentSpeed = 0;
         state.currentCadence = 0;
+        state.currentDistanceM = null;
+        state.currentResistance = null;
+        state.currentCalories = null;
+        state.currentHeartRate = null;
+        state.bleProtocol = null;
+        state.bleCapabilities = {};
+
+        const subscribe = async (characteristic, handler) => {
+            await characteristic.startNotifications();
+            characteristic.addEventListener('characteristicvaluechanged', handler);
+            return characteristic;
+        };
+
+        // FTMS Cross Trainer Data (0x2ACE), priorité pour l'EL520 récent.
+        try {
+            const ftms = await state.server.getPrimaryService(0x1826);
+            const dataChar = await ftms.getCharacteristic(0x2ACE);
+            const handler = (event) => {
+                if (generation !== state.connectionGeneration || !state.gattConnected) return;
+                try {
+                    const data = CycloBleProtocols.decodeFtmsCrossTrainerData(event.target.value);
+                    debugLog(`FTMS 2ACE: ${Array.from(new Uint8Array(event.target.value.buffer, event.target.value.byteOffset, event.target.value.byteLength)).map(b => b.toString(16).padStart(2, '0')).join(' ')}`);
+                    let hasSignal = false;
+                    if (data.power !== null) { state.currentWatts = data.power; markNotification('power', generation); hasSignal = true; }
+                    if (data.speed !== null) { state.currentSpeed = data.speed; markNotification('speed', generation); hasSignal = true; }
+                    if (data.cadence !== null) { state.currentCadence = data.cadence; markNotification('cadence', generation); hasSignal = true; }
+                    if (data.distance !== null) { state.currentDistanceM = data.distance; markNotification('distance', generation); }
+                    if (data.resistance !== null) { state.currentResistance = data.resistance; markNotification('resistance', generation); }
+                    if (data.calories !== null) { state.currentCalories = data.calories; markNotification('calories', generation); }
+                    if (data.heartRate !== null && data.heartRate !== 0xFF) { state.currentHeartRate = data.heartRate; markNotification('heartRate', generation); }
+                    state.bleProtocol = data.protocol;
+                    state.bleCapabilities = { speed: data.speed !== null, cadence: data.cadence !== null, power: data.power !== null, resistance: data.resistance !== null, distance: data.distance !== null, calories: data.calories !== null, heartRate: data.heartRate !== null };
+                    if (hasSignal) updateLiveMetrics();
+                } catch (error) { debugLog(`Trame FTMS ignorée : ${error.message}`, 'warn'); }
+            };
+            state.ftmsCharacteristic = await subscribe(dataChar, handler);
+            state.ftmsNotificationHandler = handler;
+        } catch (error) { debugLog('FTMS Cross Trainer non disponible', 'info'); }
+
+        // Anciennes consoles Domyos-EL : lecture passive de la notification 26 octets.
+        if (!state.ftmsCharacteristic) {
+            try {
+                const legacyService = await state.server.getPrimaryService('49535343-fe7d-4ae5-8fa9-9fafd205e455');
+                const legacyChar = await legacyService.getCharacteristic('49535343-1e4d-4bd9-ba61-23c647249616');
+                const handler = (event) => {
+                    if (generation !== state.connectionGeneration || !state.gattConnected) return;
+                    try {
+                        const data = CycloBleProtocols.decodeLegacyDomyosElliptical(event.target.value);
+                        debugLog(`Domyos legacy: ${Array.from(new Uint8Array(event.target.value.buffer, event.target.value.byteOffset, event.target.value.byteLength)).map(b => b.toString(16).padStart(2, '0')).join(' ')}`);
+                        if (!data.valid) return;
+                        state.bleProtocol = data.protocol;
+                        state.currentSpeed = data.speed; state.currentCadence = data.cadence;
+                        state.currentDistanceM = data.distance * 1000; state.currentResistance = data.resistance;
+                        state.currentCalories = data.calories; state.currentHeartRate = (data.heartRate > 0 && data.heartRate !== 0xFF) ? data.heartRate : null;
+                        ['speed', 'cadence', 'distance', 'resistance', 'calories', 'heartRate'].forEach(kind => markNotification(kind, generation));
+                        state.bleCapabilities = { speed: true, cadence: true, power: false, resistance: true, distance: true, calories: true, heartRate: data.heartRate > 0 && data.heartRate !== 0xFF };
+                        updateLiveMetrics();
+                    } catch (error) { debugLog(`Trame Domyos ignorée : ${error.message}`, 'warn'); }
+                };
+                state.legacyCharacteristic = await subscribe(legacyChar, handler);
+                state.legacyNotificationHandler = handler;
+            } catch (error) { debugLog('Protocole Domyos legacy non disponible', 'info'); }
+        }
 
         // 1. Service Puissance (0x1818 / 0x2a63)
         try {
@@ -190,7 +314,7 @@ async function connectTrainer() {
             await powerChar.startNotifications();
             const powerHandler = (e) => {
                 if (!markNotification('power', generation)) return;
-                state.currentWatts = e.target.value.getUint16(2, true);
+                state.currentWatts = e.target.value.getInt16(2, true);
                 updateLiveMetrics();
             };
             powerChar.addEventListener('characteristicvaluechanged', powerHandler);
@@ -265,6 +389,19 @@ async function connectTrainer() {
             state.speedCharacteristic = speedChar;
             state.speedNotificationHandler = speedHandler;
         } catch(e) { debugLog("Vitesse non dispo", "warn"); }
+
+        // Fréquence cardiaque standard séparée, si la machine ou une ceinture la publie.
+        try {
+            const hrService = await state.server.getPrimaryService(0x180D);
+            const hrChar = await hrService.getCharacteristic(0x2A37);
+            const handler = (event) => {
+                if (!markNotification('heartRate', generation)) return;
+                const data = CycloBleProtocols.decodeHeartRate(event.target.value);
+                if (data.heartRate !== null && data.heartRate > 0) { state.currentHeartRate = data.heartRate; updateLiveMetrics(); }
+            };
+            state.heartRateCharacteristic = await subscribe(hrChar, handler);
+            state.heartRateNotificationHandler = handler;
+        } catch (e) { debugLog('Fréquence cardiaque non dispo', 'info'); }
 
         state.bleDeviceName = state.device.name || 'Elite Turno';
         updateBleStatusUI('connected', state.bleDeviceName);
@@ -353,3 +490,6 @@ window.updateBleStatusUI = updateBleStatusUI;
 window.updateLiveMetrics = updateLiveMetrics;
 window.syncControlsUI = syncControlsUI;
 window.cleanupBleSubscriptions = cleanupBleSubscriptions;
+window.openBleDiagnostics = openBleDiagnostics;
+window.closeBleDiagnostics = closeBleDiagnostics;
+window.renderBleDiagnostics = renderBleDiagnostics;

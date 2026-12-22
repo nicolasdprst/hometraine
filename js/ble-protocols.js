@@ -1,0 +1,101 @@
+// Decodeurs BLE purs : aucun accès au DOM ni écriture GATT.
+// Les valeurs absentes restent null afin de ne jamais transformer une absence
+// de mesure en estimation.
+(function (root, factory) {
+    const api = factory();
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    root.CycloBleProtocols = api;
+})(typeof window !== 'undefined' ? window : globalThis, function () {
+    const UUID = {
+        FTMS: 0x1826,
+        CROSS_TRAINER_DATA: 0x2ACE,
+        HEART_RATE: 0x180D,
+        HEART_RATE_MEASUREMENT: 0x2A37,
+        CYCLING_POWER: 0x1818,
+        POWER_MEASUREMENT: 0x2A63,
+        CSC: 0x1816,
+        CSC_MEASUREMENT: 0x2A5B,
+        LEGACY_SERVICE: '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+        LEGACY_WRITE: '49535343-8841-43f4-a8d4-ecbe34729bb3',
+        LEGACY_NOTIFY: '49535343-1e4d-4bd9-ba61-23c647249616'
+    };
+
+    function viewOf(value) {
+        if (value instanceof DataView) return value;
+        if (value instanceof ArrayBuffer) return new DataView(value);
+        if (ArrayBuffer.isView(value)) return new DataView(value.buffer, value.byteOffset, value.byteLength);
+        throw new TypeError('BLE payload attendu');
+    }
+
+    function u24(view, offset) {
+        return view.getUint8(offset) | (view.getUint8(offset + 1) << 8) | (view.getUint8(offset + 2) << 16);
+    }
+
+    function decodeFtmsCrossTrainerData(value) {
+        const view = viewOf(value);
+        if (view.byteLength < 3) throw new RangeError('Trame FTMS 2ACE trop courte');
+        const flags = view.getUint8(0) | (view.getUint8(1) << 8) | (view.getUint8(2) << 16);
+        const result = {
+            protocol: 'ftms-cross-trainer', rawFlags: flags, movementDirection: !!(flags & (1 << 15)),
+            speed: null, averageSpeed: null, distance: null, cadence: null, averageCadence: null,
+            resistance: null, power: null, averagePower: null, calories: null, caloriesPerHour: null,
+            caloriesPerMinute: null, heartRate: null, metabolicEquivalent: null, elapsedTime: null,
+            remainingTime: null
+        };
+        let offset = 3;
+        const need = (count, label) => { if (view.byteLength < offset + count) throw new RangeError(`Trame FTMS incomplète (${label})`); };
+        const readU16 = () => { const n = view.getUint16(offset, true); offset += 2; return n; };
+        const readS16 = () => { const n = view.getInt16(offset, true); offset += 2; return n; };
+
+        // Bit 0 = More Data: lorsque faux, la vitesse instantanée est présente.
+        if (!(flags & 1)) { need(2, 'vitesse'); result.speed = readU16() / 100; }
+        if (flags & (1 << 1)) { need(2, 'vitesse moyenne'); result.averageSpeed = readU16() / 100; }
+        if (flags & (1 << 2)) { need(3, 'distance'); result.distance = u24(view, offset); offset += 3; }
+        if (flags & (1 << 3)) { need(4, 'pas'); result.cadence = readU16(); result.averageCadence = readU16(); }
+        if (flags & (1 << 4)) { need(2, 'foulées'); offset += 2; }
+        if (flags & (1 << 5)) { need(4, 'dénivelé'); offset += 4; }
+        if (flags & (1 << 6)) { need(4, 'inclinaison'); offset += 4; }
+        if (flags & (1 << 7)) result.resistance = (need(2, 'résistance'), readS16() / 10);
+        if (flags & (1 << 8)) result.power = (need(2, 'puissance'), readS16());
+        if (flags & (1 << 9)) result.averagePower = (need(2, 'puissance moyenne'), readS16());
+        if (flags & (1 << 10)) {
+            need(5, 'calories');
+            result.calories = readU16();
+            result.caloriesPerHour = readU16();
+            result.caloriesPerMinute = view.getUint8(offset++);
+        }
+        if (flags & (1 << 11)) { need(1, 'fréquence cardiaque'); result.heartRate = view.getUint8(offset++); }
+        if (flags & (1 << 12)) { need(1, 'MET'); result.metabolicEquivalent = view.getUint8(offset++) / 10; }
+        if (flags & (1 << 13)) { need(2, 'temps écoulé'); result.elapsedTime = readU16(); }
+        if (flags & (1 << 14)) { need(2, 'temps restant'); result.remainingTime = readU16(); }
+        result.bytesConsumed = offset;
+        return result;
+    }
+
+    function decodeHeartRate(value) {
+        const view = viewOf(value);
+        if (!view.byteLength) throw new RangeError('Trame fréquence cardiaque vide');
+        const flags = view.getUint8(0);
+        const value16 = !!(flags & 1);
+        return { protocol: 'heart-rate', heartRate: value16 ? (view.byteLength >= 3 ? view.getUint16(1, true) : null) : view.getUint8(1) };
+    }
+
+    function decodeLegacyDomyosElliptical(value) {
+        const view = viewOf(value);
+        if (view.byteLength !== 26) return { protocol: 'domyos-legacy', valid: false, rawLength: view.byteLength };
+        // Cartographie observée dans QDomyos-Zwift/dom yoselliptical.cpp.
+        return {
+            protocol: 'domyos-legacy', valid: true,
+            speed: view.getUint16(6, false) / 10,
+            cadence: view.getUint8(9),
+            calories: view.getUint16(10, false),
+            distance: view.getUint16(12, false) / 10,
+            resistance: view.getInt8(14),
+            heartRate: view.getUint8(18),
+            inclination: view.getInt8(21),
+            rawLength: view.byteLength
+        };
+    }
+
+    return { UUID, decodeFtmsCrossTrainerData, decodeHeartRate, decodeLegacyDomyosElliptical };
+});

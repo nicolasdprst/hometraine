@@ -119,7 +119,7 @@ function startSession() {
     state.currentWorkoutStepIndex = 0; 
     state.workoutStepTimeElapsed = 0;
     
-    state.sessionData = { time: [], timestamps: [], watts: [], speed: [], cadence: [], distance: [] };
+    state.sessionData = { time: [], timestamps: [], watts: [], speed: [], cadence: [], distance: [], resistance: [], calories: [], heartRate: [] };
     state.sessionStartMonotonic = monotonicNow();
     state.lastTickMonotonic = state.sessionStartMonotonic;
     state.lastTickWallTime = Date.now();
@@ -210,6 +210,10 @@ function tick() {
     const powerFresh = state.isDemoMode || (state.gattConnected && isMeasurementFresh(state.lastPowerDataTime, config.POWER_FRESHNESS_MS, nowWall));
     const speedFresh = state.isDemoMode || (state.gattConnected && isMeasurementFresh(state.lastSpeedDataTime, config.SPEED_FRESHNESS_MS, nowWall));
     const cadenceFresh = state.isDemoMode || (state.gattConnected && isMeasurementFresh(state.lastCadenceDataTime, config.CADENCE_FRESHNESS_MS, nowWall));
+    const distanceFresh = !state.isDemoMode && state.gattConnected && isMeasurementFresh(state.lastDistanceDataTime, config.BLE_NOTIFICATION_STALE_MS, nowWall);
+    const resistanceFresh = !state.isDemoMode && state.gattConnected && isMeasurementFresh(state.lastResistanceDataTime, config.BLE_NOTIFICATION_STALE_MS, nowWall);
+    const caloriesFresh = !state.isDemoMode && state.gattConnected && isMeasurementFresh(state.lastCaloriesDataTime, config.BLE_NOTIFICATION_STALE_MS, nowWall);
+    const heartRateFresh = !state.isDemoMode && state.gattConnected && isMeasurementFresh(state.lastHeartRateDataTime, config.BLE_NOTIFICATION_STALE_MS, nowWall);
     const powerValue = powerFresh ? state.currentWatts : null;
     const speedValue = speedFresh ? state.currentSpeed : null;
     const cadenceValue = cadenceFresh ? state.currentCadence : null;
@@ -236,10 +240,11 @@ function tick() {
     }
     if (speedFresh) {
         state.sumSpeed += speedValue * integrationSeconds;
-        state.totalDistanceM += (speedValue / 3.6) * integrationSeconds;
+        if (!distanceFresh) state.totalDistanceM += (speedValue / 3.6) * integrationSeconds;
         state.speedMeasureTime += integrationSeconds;
         state.maxSpeed = Math.max(state.maxSpeed, speedValue);
     }
+    if (distanceFresh && Number.isFinite(state.currentDistanceM)) state.totalDistanceM = Math.max(state.totalDistanceM, state.currentDistanceM);
     if (cadenceFresh && cadenceValue > 0) {
         state.sumCadence += cadenceValue * integrationSeconds;
         state.cadenceMeasureTime += integrationSeconds;
@@ -277,13 +282,18 @@ function tick() {
     if (state.currentTab === 'compteur') updateKioskWorkoutBanner();
 
     // null représente une mesure absente ; ce n'est jamais une fausse mesure à 0.
-    if (!Array.isArray(state.sessionData.cadence)) state.sessionData.cadence = [];
+    ['cadence', 'resistance', 'calories', 'heartRate'].forEach(key => {
+        if (!Array.isArray(state.sessionData[key])) state.sessionData[key] = [];
+    });
     state.sessionData.time.push(state.elapsedTime);
     state.sessionData.timestamps.push(new Date(nowWall).toISOString());
     state.sessionData.watts.push(powerValue);
     state.sessionData.speed.push(speedValue);
     state.sessionData.cadence.push(cadenceValue);
     state.sessionData.distance.push(state.totalDistanceM);
+    state.sessionData.resistance.push(resistanceFresh ? state.currentResistance : null);
+    state.sessionData.calories.push(caloriesFresh ? state.currentCalories : null);
+    state.sessionData.heartRate.push(heartRateFresh ? state.currentHeartRate : null);
 
     if (window.CycloUI) window.CycloUI.renderCounter();
 
@@ -361,6 +371,9 @@ async function checkInterruptedSession() {
             speed: Array.isArray(data.speed) ? data.speed : [],
             cadence: Array.isArray(data.cadence) ? data.cadence : [],
             distance: Array.isArray(data.distance) ? data.distance : []
+            , resistance: Array.isArray(data.resistance) ? data.resistance : []
+            , calories: Array.isArray(data.calories) ? data.calories : []
+            , heartRate: Array.isArray(data.heartRate) ? data.heartRate : []
         };
         if (window.saveSessionToHistory) {
             await window.saveSessionToHistory();

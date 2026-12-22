@@ -37,6 +37,10 @@ export function buildTcx(session: Record<string, any>, detailed: Record<string, 
     const rawWatts = detailed.watts && detailed.watts[index];
     const speed = rawSpeed === null || rawSpeed === undefined || rawSpeed === '' ? NaN : Number(rawSpeed);
     const watts = rawWatts === null || rawWatts === undefined || rawWatts === '' ? NaN : Number(rawWatts);
+    const rawHeartRate = detailed.heartRate && detailed.heartRate[index];
+    const rawResistance = detailed.resistance && detailed.resistance[index];
+    const heartRate = rawHeartRate === null || rawHeartRate === undefined || rawHeartRate === '' ? NaN : Number(rawHeartRate);
+    const resistance = rawResistance === null || rawResistance === undefined || rawResistance === '' ? NaN : Number(rawResistance);
     if (detailed.distance && typeof detailed.distance[index] === 'number' && Number.isFinite(detailed.distance[index])) currentDistance = detailed.distance[index];
     else if (Number.isFinite(speed)) currentDistance += (speed / 3.6) * Math.max(0, elapsed - previous);
     const recorded = detailed.timestamps && detailed.timestamps[index];
@@ -44,15 +48,16 @@ export function buildTcx(session: Record<string, any>, detailed: Record<string, 
     if (Number.isNaN(pointDate.getTime())) throw new Error('Horodatage TCX invalide');
     const powerXml = Number.isFinite(watts) ? `\n          <Watts>${Math.round(watts)}</Watts>` : '';
     const speedXml = Number.isFinite(speed) ? `\n          <Speed>${(speed / 3.6).toFixed(2)}</Speed>` : '';
-    const extensions = powerXml || speedXml ? `
+    const heartRateXml = Number.isFinite(heartRate) ? `\n      <HeartRateBpm><Value>${Math.round(heartRate)}</Value></HeartRateBpm>` : '';
+    const extensions = powerXml || speedXml || Number.isFinite(resistance) ? `
       <Extensions>
-        <TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2">${powerXml}${speedXml}
+        <TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2">${powerXml}${speedXml}${Number.isFinite(resistance) ? `\n          <Resistance>${resistance.toFixed(1)}</Resistance>` : ''}
         </TPX>
       </Extensions>` : '';
     points += `
     <Trackpoint>
       <Time>${xmlEscape(pointDate.toISOString())}</Time>
-      <DistanceMeters>${currentDistance.toFixed(2)}</DistanceMeters>${extensions}
+      <DistanceMeters>${currentDistance.toFixed(2)}</DistanceMeters>${heartRateXml}${extensions}
     </Trackpoint>`;
   }
   const totalSeconds = Number(session.duration_seconds) || detailed.time.length;
